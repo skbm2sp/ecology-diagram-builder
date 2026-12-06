@@ -59,6 +59,8 @@ button { cursor: pointer; }
 .subtabs button { flex: none; border: 2.5px solid var(--line); border-bottom: 0; border-radius: 16px 20px 0 0 / 18px 22px 0 0; background: var(--card); color: var(--ink); font-size: 15px; font-weight: 700; padding: 9px 16px 8px; min-height: 44px; position: relative; top: 2.5px; }
 .subtabs button:hover { background: var(--card2); color: var(--ink); }
 .subtabs button[aria-selected=true] { background: var(--mint); color: var(--ink); padding-bottom: 11px; }
+body[data-tab=data] .subtabs button[aria-selected=true] { background: #ffc58f; }
+body[data-tab=data] .subtabs { border-bottom-color: #c9732f; }
 
 /* ---------- fixed header and diagram (wide screens) ---------- */
 .masthead { background: var(--bg); }
@@ -150,7 +152,7 @@ footer p { margin: 4px 0; }
   .mode { width: 100%; }
   .modegrp { grid-template-columns: 78px minmax(0, 1fr); }
   .maintabs { gap: 6px; justify-content: space-between; }
-  .cloudbtn { width: calc(33.3% - 6px); height: 70px; font-size: 15px; }
+  .cloudbtn { width: calc(50% - 4px); height: 62px; font-size: 15px; }
   .cloudbtn .tabname > svg, .cloudbtn .tabname .ico { display: none; }
   .cloudbtn { font-size: 14.5px; }
 }
@@ -160,3 +162,7 @@ footer p { margin: 4px 0; }
   main { display: block; padding: 0; }
   .sheet { border: 0; box-shadow: none; }
 }
+.upbtn { display: inline-flex; align-items: center; justify-content: center; cursor: pointer; align-self: flex-start; }
+.upbtn:focus-within { outline: 3px solid var(--ink); outline-offset: 3px; }
+.cloudbtn[data-tab=data] { width: 250px; }
+@media (max-width: 600px) { .cloudbtn[data-tab=data] { width: calc(50% - 4px); } }

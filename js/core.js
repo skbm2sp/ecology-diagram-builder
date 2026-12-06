@@ -176,6 +176,7 @@
 
   /* ---------- charts ---------- */
   const niceStep = (span, n) => { const raw = span / Math.max(1, n), p = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / p; return (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * p; };
+  ECO.niceStep = niceStep;
   ECO.niceMax = (v) => { if (v <= 0) return 1; const s = niceStep(v, 5); return Math.ceil(v / s) * s; };
   // returns {svg, sx, sy, x, y, w, h}
   ECO.axes = function (o) {
@@ -372,11 +373,13 @@
     // on(rows) gets arrays of parsed values; lines whose numeric cells do not parse (headers) are skipped
     paste(parent, hint, kinds, on) {
       const id = uid('p'); const w = h('label', { class: 'fld', for: id }, `<span>${esc(hint)}</span>`);
-      const ta = h('textarea', { id, rows: 4, placeholder: kinds.map((k, i) => (k === 'num' ? (i ? '25' : '1') : 'Name')).join('\t') });
+      const raw = kinds === 'raw';
+      const ta = h('textarea', { id, rows: 4, placeholder: raw ? 'Site\tSpring\tSummer\nSite A\t12\t18' : kinds.map((k, i) => (k === 'num' ? (i ? '25' : '1') : 'Name')).join('\t') });
       ta.style.minHeight = '90px'; w.appendChild(ta); parent.appendChild(w);
       const r = h('div', { class: 'crow' });
       const b = h('button', { type: 'button', class: 'cbtn small' }, 'Replace my table with the pasted rows');
       b.addEventListener('click', () => {
+        if (raw) return on(ta.value);
         const rows = [];
         ta.value.split(/\r?\n/).forEach((line) => {
           if (!line.trim()) return;

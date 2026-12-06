@@ -6,13 +6,21 @@
     { id: 'population', name: 'Population', sub: 'Chapter 53', icon: '<circle cx="9" cy="8" r="3.2"/><circle cx="19" cy="6" r="3.6"/><circle cx="29" cy="8" r="3.2"/><path d="M4 20c0-4 2.5-7 5-7s5 3 5 7zM13.5 20c0-5 2.7-8.5 5.5-8.5s5.5 3.5 5.5 8.5zM24 20c0-4 2.5-7 5-7s5 3 5 7z"/>' },
     { id: 'community', name: 'Community', sub: 'Chapter 54', icon: '<path d="M4 18c1-8 7-13 15-13-1 8-6 13-15 13z"/><circle cx="27" cy="9" r="4.5"/><path d="M21 21c0-4 2.7-7 6-7s6 3 6 7z"/>' },
     { id: 'ecosystem', name: 'Ecosystem', sub: 'Chapter 55', icon: '<circle cx="11" cy="9" r="5"/><path d="M11 1.5v2M11 14.5v2M3.5 9h2M16.5 9h2M5.6 3.6l1.4 1.4M15 13l1.4 1.4M5.6 14.4 7 13M15 5l1.4-1.4" stroke="currentColor" stroke-width="1.8" fill="none"/><path d="M19 21c0-6 4-10 13-11-1 7-5 11-13 11z"/>' },
+    { id: 'data', name: 'Data and Trends', sub: 'Your own charts', icon: '<rect x="4" y="11" width="6" height="9" rx="1"/><rect x="13" y="6" width="6" height="14" rx="1"/><rect x="22" y="2" width="6" height="18" rx="1"/><path d="M2 21h32" stroke="currentColor" stroke-width="2" fill="none"/>' },
   ];
+  // the order of the subtabs in each main tab (Aurus's order); panels not listed are not shown
+  const ORDER = ['density', 'growth', 'limiting', 'age-structure', 'mark-recapture', 'survivorship',
+    'diversity', 'succession', 'trophic', 'stability', 'biogeography', 'interactions',
+    'food-web', 'pyramids', 'cycles',
+    'chart'];
+  // cloud colours: [fill, shade] when the tab is open / closed. Data and Trends uses peach so it stands apart.
+  const CLOUD = { on: ['#7fe0c2', '#4cc29e'], off: ['#cdd2f1', '#a9b1e4'], dataOn: ['#ffb877', '#f0924a'], dataOff: ['#ffe0bf', '#f7c38f'] };
 
   /* ---------- cloud buttons ---------- */
   const CIRC = [[42, 54, 28], [76, 36, 28], [116, 30, 31], [156, 38, 28], [180, 56, 22], [146, 64, 25], [104, 64, 27], [66, 66, 24], [30, 62, 18]];
-  function cloud(fill, shade, id) {
+  function cloud(fill, shade, id, stretch) {
     const c = (dx, dy, extra, f) => CIRC.map(([x, y, r]) => `<circle cx="${x + dx}" cy="${y + dy}" r="${r + extra}" fill="${f}"/>`).join('');
-    return `<svg viewBox="0 0 210 92" aria-hidden="true"><defs><clipPath id="${id}">${c(0, 0, 0, '#000')}</clipPath></defs><g>${c(3.5, 3.5, 2.5, '#2b2e4a')}</g><g>${c(0, 0, 2.5, '#2b2e4a')}</g><g>${c(0, 0, 0, fill)}</g><g clip-path="url(#${id})"><ellipse cx="150" cy="96" rx="96" ry="40" fill="${shade}"/><ellipse cx="70" cy="30" rx="18" ry="9" fill="#fff" opacity=".55" transform="rotate(-18 70 30)"/></g></svg>`;
+    return `<svg viewBox="0 0 210 92"${stretch ? ' preserveAspectRatio="none"' : ''} aria-hidden="true"><defs><clipPath id="${id}">${c(0, 0, 0, '#000')}</clipPath></defs><g>${c(3.5, 3.5, 2.5, '#2b2e4a')}</g><g>${c(0, 0, 2.5, '#2b2e4a')}</g><g>${c(0, 0, 0, fill)}</g><g clip-path="url(#${id})"><ellipse cx="150" cy="96" rx="96" ry="40" fill="${shade}"/><ellipse cx="70" cy="30" rx="18" ry="9" fill="#fff" opacity=".55" transform="rotate(-18 70 30)"/></g></svg>`;
   }
 
   /* ---------- state ---------- */
@@ -68,7 +76,8 @@
     ctx.toBody = (ev) => { const svg = $('sheet'); const pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY; const q = pt.matrixTransform(svg.getScreenCTM().inverse()); return { x: q.x, y: q.y - ctx.offset }; };
     // tabs
     $('maintabs').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.tab === p.tab ? 'true' : 'false'));
-    $('maintabs').querySelectorAll('button').forEach((b) => { b.innerHTML = cloud(b.dataset.tab === p.tab ? '#7fe0c2' : '#cdd2f1', b.dataset.tab === p.tab ? '#4cc29e' : '#a9b1e4', 'cl-' + b.dataset.tab) + b.querySelector('.tabname').outerHTML; });
+    $('maintabs').querySelectorAll('button').forEach((b) => { const on = b.dataset.tab === p.tab, c = b.dataset.tab === 'data' ? CLOUD[on ? 'dataOn' : 'dataOff'] : CLOUD[on ? 'on' : 'off']; b.innerHTML = cloud(c[0], c[1], 'cl-' + b.dataset.tab, b.dataset.tab === 'data') + b.querySelector('.tabname').outerHTML; });
+    document.body.dataset.tab = p.tab;
     const subs = ECO.panels.filter((x) => x.tab === p.tab);
     $('subtabs').innerHTML = subs.map((x) => `<button type="button" role="tab" data-id="${x.id}" aria-selected="${x === p}">${esc(x.name)}</button>`).join('');
     const act = $('subtabs').querySelector('[aria-selected=true]'); if (act && act.scrollIntoView) act.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -110,7 +119,7 @@
 
   /* ---------- boot ---------- */
   function boot() {
-    ECO.panels.sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' })); // subtabs in alphabetical order
+    ECO.panels = ECO.panels.filter((x) => ORDER.includes(x.id)).sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
     $('maintabs').innerHTML = TABS.map((t) => `<button type="button" class="cloudbtn" data-tab="${t.id}" aria-pressed="false"><span class="tabname"><svg viewBox="0 0 36 22" width="34" height="22" fill="currentColor" aria-hidden="true">${t.icon}</svg><span>${t.name}</span></span></button>`).join('');
     $('maintabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (!b) return; const p = ECO.panels.find((x) => x.tab === b.dataset.tab); if (p) openPanel(p); });
     $('subtabs').addEventListener('click', (e) => { const b = e.target.closest('[data-id]'); if (!b) return; openPanel(ECO.panels.find((x) => x.id === b.dataset.id)); });

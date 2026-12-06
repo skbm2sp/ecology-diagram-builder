@@ -94,63 +94,6 @@
     csv(ctx) { const s = ctx.state; return ECO.csv([['No.', 'Scenario', 'Interaction', 'Effects (first/second species)'], ...s.scen.map((x, i) => [i + 1, x.q, x.i, x.e])]); },
   });
 
-  /* ======================= 2. Niches & competition ======================= */
-  const NG = ECO.graphPanel({
-    version: 2, legend: true, keep: ['view', 'sp', 'axis', 'shade'],
-    addTitle: 'Add an organism', placeholder: 'e.g. Deer', defaultGroup: 2, nodeWord: 'Organisms (letters A, B, C)',
-    connectHint: 'Tap the food (or first species), then the eater (or second species).',
-    note: 'Arrows point from the food to the eater. For competition or mutualism, select the arrow and turn on arrowheads at both ends. Write the effect on each species in the arrow label.',
-    templates: (make) => ({
-      grass: { name: 'Grassland: grass, rabbit, wolf', make: () => make('Interactions in a grassland', [['Grass', 1, 500, 500], ['Rabbit', 2, 500, 300], ['Wolf', 3, 500, 100]], [['Grass', 'Rabbit', 'herbivory (rabbit +, grass −)'], ['Rabbit', 'Wolf', 'predation (wolf +, rabbit −)']]) },
-      forest: { name: 'Northern forest: lynx, fox, hare', make: () => make('Interactions in a northern forest', [['Plants', 1, 470, 510], ['Snowshoe hare', 2, 470, 320], ['Lynx', 3, 250, 110], ['Fox', 3, 690, 110], ['Ticks', 3, 840, 320]], [['Plants', 'Snowshoe hare', 'herbivory (hare +, plant −)'], ['Snowshoe hare', 'Lynx', 'predation (lynx +, hare −)'], ['Snowshoe hare', 'Fox', 'predation (fox +, hare −)'], ['Lynx', 'Fox', 'competition (−/−)', 0, true], ['Snowshoe hare', 'Ticks', 'parasitism (tick +, hare −)']]) },
-      blank: { name: 'Blank sheet', make: () => make('Interactions between species', [], []) },
-    }),
-  });
-  ECO.register({
-    tab: 'community', id: 'niches', name: 'Niches and competition',
-    intro: 'Build a diagram of how species interact (who eats whom, who competes), or draw overlapping resource-use curves to show niches and competition.',
-    src: SRC('Concept 54.1 (interspecific interactions, the ecological niche and resource partitioning, Figure 54.2). Example organisms are typical, not data from a study'),
-    defaults: () => Object.assign(NG.defaults(), { _v: 2, view: 'build', sp: [{ n: 'Species A', m: 35, w: 13 }, { n: 'Species B', m: 65, w: 13 }], axis: 'Resource gradient (for example, prey size or perch height)', shade: true }),
-    ui(el, ctx) {
-      const s = ctx.state, u = ECO.ui;
-      const a = u.section(el, 'View');
-      u.seg(a, '', s.view, [['build', 'Build a diagram'], ['curves', 'Resource-use curves']], (v) => { s.view = v; if (v === 'curves') { s._buildTitle = s.title; s.title = s._curveTitle || 'Resource partitioning'; } else { s._curveTitle = s.title; s.title = s._buildTitle || 'Interactions in a grassland'; } ctx.rebuild(); });
-      if (s.view === 'build') { NG.ui(el, ctx); return; }
-      const b = u.section(el, 'Species');
-      u.text(b, 'Label for the x-axis', s.axis, (v) => { s.axis = v; ctx.redraw(); });
-      u.grid(b, [{ key: 'n', label: 'Name' }, { key: 'm', label: 'Centre (0–100)', type: 'num' }, { key: 'w', label: 'Spread', type: 'num' }], s.sp, () => ctx.redraw(), { min: 1, blankRow: () => ({ n: 'Species ' + String.fromCharCode(65 + s.sp.length), m: 50, w: 12 }), addLabel: '+ Add species' });
-      u.check(b, 'Shade where niches overlap (competition)', s.shade, (v) => { s.shade = v; ctx.redraw(); });
-      u.note(b, 'Move the centres closer to show strong competition. Two species with identical niches cannot coexist permanently (competitive exclusion).');
-    },
-    mount(ctx) { if (ctx.state.view === 'build') NG.mount(ctx); },
-    key(e, ctx) { if (ctx.state.view === 'build') NG.key(e, ctx); },
-    csv(ctx) { const s = ctx.state; return s.view === 'build' ? NG.csv(ctx) : ECO.csv([['Species', 'Centre (0–100)', 'Spread'], ...s.sp.map((x) => [x.n, x.m, x.w])]); },
-    draw(ctx) {
-      const s = ctx.state, P = ECO.pal();
-      if (s.view === 'build') return NG.draw(ctx);
-      let out = '';
-        const ax = ECO.axes({ x: 90, y: 20, w: 850, h: 360, xmin: 0, xmax: 100, ymin: 0, ymax: 1.15, xticks: [], ystep: 5, xlabel: s.axis, ylabel: 'Resource use', ylabelOff: 30, grid: false });
-        out += ax.svg.replace(/<text[^>]*>0<\/text>/, '');
-        const f = (sp, x) => Math.exp(-0.5 * Math.pow((x - +sp.m) / Math.max(1, +sp.w), 2));
-        if (s.shade && s.sp.length > 1) {
-          const pts = []; for (let x = 0; x <= 100; x += 0.5) { const v = s.sp.map((sp) => f(sp, x)).sort((a, b) => b - a)[1]; pts.push([ax.sx(x), ax.sy(v)]); }
-          out = `<defs><pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="8" stroke="#111" stroke-width="1.5"/></pattern></defs>` + out;
-          out += `<path d="M${ax.sx(0)},${ax.sy(0)} L${ECO.pathOf(pts).slice(1)} L${ax.sx(100)},${ax.sy(0)} Z" fill="${P.ex ? 'url(#hatch)' : P.COL.rose}" opacity="${P.ex ? 1 : 0.75}"/>`;
-        }
-        s.sp.forEach((sp, i) => {
-          const pts = []; for (let x = 0; x <= 100; x += 0.5) pts.push([ax.sx(x), ax.sy(f(sp, x))]);
-          out += ECO.series(pts, i);
-          out += T(ax.sx(+sp.m), ax.sy(1) - 12, sp.n, { size: 16, weight: 700, anchor: 'middle', fill: P.series[i % 5], halo: '#fff' });
-        });
-        let note = '';
-        const same = s.sp.length > 1 && s.sp.some((a, i) => s.sp.some((b, j) => j > i && Math.abs(+a.m - +b.m) < 2 && Math.abs(+a.w - +b.w) < 2));
-        if (same) note = 'Identical niches: competitive exclusion predicts that one species will be eliminated locally.';
-        else if (s.shade && s.sp.length > 1) note = 'Shaded: resources used by more than one species, where competition occurs.';
-        if (note) out += T(ax.x + ax.w / 2, ax.y + ax.h + 74, note, { size: 15, anchor: 'middle', weight: 600 });
-        return { w: 1000, h: 490, body: out };
-          },
-  });
-
   /* ======================= 3. Species diversity ======================= */
   const shannon = (counts) => { const N = counts.reduce((a, b) => a + b, 0); return N ? -counts.filter((c) => c > 0).reduce((a, c) => a + (c / N) * Math.log(c / N), 0) : 0; };
   const simpson = (counts) => { const N = counts.reduce((a, b) => a + b, 0); return N > 1 ? 1 - counts.reduce((a, c) => a + c * (c - 1), 0) / (N * (N - 1)) : 0; };
@@ -683,10 +626,42 @@
       u.note(c, 'To mark a species as a keystone species or an ecosystem engineer, add it (or select it) and choose that group. It gets a label above its box.');
     },
   });
+  /* With and without a keystone or foundation species: a trend graph with editable points (same engine as the succession graphs).
+     Pisaster: values read from Campbell Figure 54.20 (data from Paine 1966, American Naturalist 100: 65–75), to the nearest species:
+     with Pisaster 17 species in 1963 and 20 in 1973; without Pisaster 18 in 1963, 2 in 1966 and 1968, 1 in 1971, 2 in 1973. */
+  const KG = {
+    pisaster: { name: 'Keystone species: removing Pisaster (Campbell Fig. 54.20)', title: 'Is Pisaster ochraceus a keystone species?', xnum: true, chart: 'line',
+      xlabel: 'Year', ylabel: 'Number of species present', names: ['With Pisaster (control)', 'Without Pisaster (experimental)'], ref: false, refY: 0, refL: '',
+      rows: [[1963, 17, 18], [1966, '', 2], [1968, '', 2], [1971, '', 1], [1973, 20, 2]],
+      note: 'Values read from Campbell Figure 54.20 (data from Paine 1966) to the nearest whole species.',
+      help: 'Paine removed the sea star Pisaster from one area of rocky shore. Without it, mussels took over the rock face and species richness fell from about 18 to 1 or 2. Where Pisaster stayed, richness changed very little. Pisaster is a keystone species: it is not abundant but strongly controls community structure.' },
+    own: { name: 'Keystone or foundation species: my own data (blank)', title: 'Effect of removing a keystone species', xnum: true, chart: 'line',
+      xlabel: 'Year', ylabel: 'Population size', names: ['With the keystone species', 'Without the keystone species'], ref: false, refY: 0, refL: '',
+      rows: [[1, '', ''], [2, '', ''], [3, '', '']], note: '',
+      help: 'Type your own data: one row per year or sample. You can graph the population of one species, or the number of species, with and without a keystone or foundation species. Rename the lines to match (for example, With chestnut trees and Without chestnut trees).' },
+  };
+  const tpUI = TP.ui, tpDraw = TP.draw, tpCsv = TP.csv, tpMount = TP.mount, tpDefaults = TP.defaults;
+  Object.assign(TP, {
+    defaults: () => { const d = tpDefaults(); const g = { gvals: true, gsmooth: false, tview: 'chain', chainTitle: d.title }; sgLoad(g, 'pisaster', KG); g.graphTitle = g.title; delete g.title; return Object.assign(d, g); },
+    ui(el, ctx) {
+      const s = ctx.state, u = ECO.ui;
+      const v = u.section(el, 'Show as');
+      u.seg(v, '', s.tview, [['chain', 'Food chain diagram'], ['graph', 'Graph: with and without a keystone or foundation species']], (x) => {
+        if (x === s.tview) return;
+        if (s.tview === 'chain') { s.chainTitle = s.title; s.title = s.graphTitle || KG.pisaster.title; } else { s.graphTitle = s.title; s.title = s.chainTitle || s.title; }
+        s.tview = x; ctx.rebuild();
+      });
+      if (s.tview === 'graph') return succGraphUI(el, ctx, KG);
+      return tpUI(el, ctx);
+    },
+    draw(ctx) { return ctx.state.tview === 'graph' ? succGraphDraw(ctx) : tpDraw(ctx); },
+    csv(ctx) { const s = ctx.state; if (s.tview !== 'graph') return tpCsv(ctx); return ECO.csv([[ECO.plain(s.gxlab), ...s.gnames.map((n) => ECO.plain(n))], ...s.grows.map((r) => [r.x, ...s.gnames.map((_, i) => (r['s' + i] !== '' && r['s' + i] != null && Number.isFinite(+r['s' + i]) ? r['s' + i] : ''))])]); },
+    mount(ctx) { if (ctx.state.tview !== 'graph' && tpMount) tpMount(ctx); },
+  });
   ECO.register(Object.assign(TP, {
     tab: 'community', id: 'trophic', name: 'Trophic structure',
-    intro: 'Build food chains to show bottom-up and top-down control, and mark keystone species and ecosystem engineers. Add any consumer, drag boxes and draw arrows.',
-    src: SRC('Concept 54.2: bottom-up and top-down controls (Figure 54.22), Lake Vesijärvi (Figure 54.23), the keystone species Pisaster (Figure 54.20) and the beaver as an ecosystem engineer (Figure 54.21)'),
+    intro: 'Build food chains to show bottom-up and top-down control, and mark keystone species and ecosystem engineers. Add any consumer, drag boxes and draw arrows. Switch to a graph to compare a community with and without a keystone or foundation species.',
+    src: SRC('Concept 54.2: bottom-up and top-down controls (Figure 54.22), Lake Vesijärvi (Figure 54.23), the keystone species Pisaster (Figure 54.20, data from Paine 1966, <i>American Naturalist</i> 100: 65–75), foundation species and the beaver as an ecosystem engineer (Figure 54.21)'),
   }));
 
   /* ======================= 6. Ecological succession ======================= */
@@ -788,11 +763,16 @@
       rows: [[0, 0, 0, 0], [20, 78, 69, 33], [37, 90, '', ''], [59, '', 90, ''], [120, '', '', 90]],
       note: 'Poorter et al. 2021, Science 374: 1370–1376 (77 sites). Points: recovery after 20 years and the years to reach 90%; year 0 is shown as 0% because the paper says these start close to zero.',
       help: 'Poorter et al. (2021) followed forests regrowing on abandoned farmland at 77 sites. After 20 years, forests had regained on average 78% of their old-growth values (across 12 attributes). Soil recovers within about a decade, species richness in about 4 decades, but species composition and aboveground biomass take about 120 years.' },
+    diversity: { name: 'Secondary: species diversity through succession (Rozendaal et al. 2019; Poorter et al. 2021)', title: 'Species diversity during succession', xnum: true, chart: 'line',
+      xlabel: 'Years since the land was abandoned', ylabel: 'Diversity (% of old-growth forest)', names: ['Species richness', 'Simpson diversity'], ref: true, refY: 100, refL: 'Old-growth forest (100%)',
+      rows: [[0, 0, 0], [20, 80, 69], [31, 90, ''], [54, 100, ''], [59, '', 90]],
+      note: 'Species richness: Rozendaal et al. 2019, Science Advances 5: eaau3114 (56 Neotropical sites; rarefied richness per 25 stems): 80% after 20 years, 90% after 31 years, 100% after 54 years (medians). Simpson diversity: Poorter et al. 2021, Science 374: 1370–1376: 69% after 20 years, 90% after 59 years. Year 0 is shown as 0% because diversity starts close to zero (Poorter et al. 2021).',
+      help: 'Diversity climbs fast in the first decades of secondary succession as species arrive, then levels off near the value of old-growth forest. Rozendaal et al. (2019) found that species richness of regrowing Neotropical forests reached 80% of old-growth values after 20 years and fully recovered after about 54 years (median), though which species are present (composition) takes centuries to recover.' },
     own: { name: 'My own trend (blank)', title: 'Changes during succession', xnum: true, chart: 'line', xlabel: 'Years since the disturbance', ylabel: 'Value', names: ['Series 1'], ref: false, refY: 0, refL: '',
       rows: [[0, ''], [10, ''], [20, '']], note: '', help: 'Type your own data: one row per time or stage. Leave a cell blank where you have no value.' },
   };
-  const sgRows = (k) => SG[k].rows.map((r) => { const o = { x: r[0] }; r.slice(1).forEach((v, i) => (o['s' + i] = v)); return o; });
-  const sgLoad = (s, k) => { const g = SG[k]; Object.assign(s, { gpreset: k, gx: g.xnum ? 'num' : 'cat', gchart: g.chart, gxlab: g.xlabel, gylab: g.ylabel, gnames: g.names.slice(), grows: sgRows(k), gref: g.ref, grefY: g.refY, grefL: g.refL, gnote: g.note }); s.title = g.title; };
+  const sgRows = (k, SET = SG) => SET[k].rows.map((r) => { const o = { x: r[0] }; r.slice(1).forEach((v, i) => (o['s' + i] = v)); return o; });
+  const sgLoad = (s, k, SET = SG) => { const g = SET[k]; Object.assign(s, { gpreset: k, gx: g.xnum ? 'num' : 'cat', gchart: g.chart, gxlab: g.xlabel, gylab: g.ylabel, gnames: g.names.slice(), grows: sgRows(k, SET), gref: g.ref, grefY: g.refY, grefL: g.refL, gnote: g.note }); s.title = g.title; };
   const numOK = (v) => v !== '' && v != null && Number.isFinite(+v);
   // monotone cubic curve (Fritsch–Carlson): passes through every point and never overshoots between them
   function monoPath(pts) {
@@ -804,12 +784,12 @@
     for (let i = 0; i < n - 1; i++) { const h = dx[i] / 3; d += ` C${(pts[i][0] + h).toFixed(1)},${(pts[i][1] + t[i] * h).toFixed(1)} ${(pts[i + 1][0] - h).toFixed(1)},${(pts[i + 1][1] - t[i + 1] * h).toFixed(1)} ${pts[i + 1][0].toFixed(1)},${pts[i + 1][1].toFixed(1)}`; }
     return d;
   }
-  function succGraphUI(el, ctx) {
+  function succGraphUI(el, ctx, SET = SG) {
     const s = ctx.state, u = ECO.ui;
     const a = u.section(el, 'Data set');
-    u.select(a, 'Start from', s.gpreset, Object.entries(SG).map(([k, v]) => [k, v.name]), (v) => { sgLoad(s, v); ctx.rebuild(); });
-    u.note(a, SG[s.gpreset] ? SG[s.gpreset].help : '');
-    u.button(a, 'Restore the research values', () => { sgLoad(s, s.gpreset); ctx.rebuild(); ctx.toast('The table is back to the published values.'); }, 'small');
+    u.select(a, 'Start from', s.gpreset, Object.entries(SET).map(([k, v]) => [k, v.name]), (v) => { sgLoad(s, v, SET); ctx.rebuild(); });
+    u.note(a, SET[s.gpreset] ? SET[s.gpreset].help : '');
+    u.button(a, s.gpreset === 'own' ? 'Empty the table again' : 'Restore the research values', () => { sgLoad(s, s.gpreset, SET); ctx.rebuild(); ctx.toast('The table is back to the published values.'); }, 'small');
     const b = u.section(el, 'Data points');
     u.seg(b, 'First column', s.gx, [['num', 'Numbers (years)'], ['cat', 'Names (stages)']], (v) => { s.gx = v; if (v === 'num') s.gchart = 'line'; ctx.rebuild(); });
     const nr = u.row(b);
@@ -846,8 +826,16 @@
     const lo = Math.min(0, ...vals, refOn ? +s.grefY : 0), hi = Math.max(...vals, refOn ? +s.grefY : -Infinity);
     const ymax = ECO.niceMax(hi > 0 ? hi * 1.08 : 1), ymin = lo < 0 ? -ECO.niceMax(-lo * 1.08) : 0;
     const xs = num ? rows.map((r) => +r.x) : null;
-    const xmin = num ? Math.min(0, ...xs) : 0.5, xmax = num ? ECO.niceMax(Math.max(...xs, 1)) : rows.length + 0.5;
-    const ax = ECO.axes({ x: 110, y: 30, w: 820, h: 380, xmin, xmax, xticks: num ? undefined : rows.map((_, i) => i + 1), xfmt: num ? undefined : (v) => ECO.plain(rows[v - 1].x), ymin, ymax, xlabel: s.gxlab, ylabel: s.gylab, ylabelOff: 64 });
+    // number axis: start at 0 when the data start near 0 (years since a disturbance), otherwise fit the range (calendar years)
+    let xmin = 0.5, xmax = rows.length + 0.5, xstep;
+    if (num) {
+      const x0 = Math.min(...xs), x1 = Math.max(...xs);
+      if (x0 >= 0 && x0 <= 0.25 * x1) { xmin = 0; xmax = ECO.niceMax(Math.max(x1, 1)); }
+      else { xstep = ECO.niceStep(Math.max(x1 - x0, 1), 8); xmin = Math.floor(x0 / xstep) * xstep; xmax = Math.ceil(x1 / xstep) * xstep; if (xmax === xmin) xmax = xmin + xstep; if (x0 === xmin) xmin -= xstep / 2; if (x1 === xmax) xmax += xstep / 2; }
+    }
+    const years = num && xs.every((v) => Number.isInteger(v) && v >= 1000 && v <= 2999);
+    const xt = num && xstep ? Array.from({ length: Math.floor((xmax - xmin) / xstep + 1e-9) + 1 }, (_, i) => Math.ceil(xmin / xstep - 1e-9) * xstep + i * xstep).filter((v) => v <= xmax + 1e-9) : undefined;
+    const ax = ECO.axes({ x: 110, y: 30, w: 820, h: 380, xmin, xmax, xticks: num ? xt : rows.map((_, i) => i + 1), xfmt: num ? (years ? (v) => String(v) : undefined) : (v) => ECO.plain(rows[v - 1].x), ymin, ymax, xlabel: s.gxlab, ylabel: s.gylab, ylabelOff: 64 });
     out += ax.svg;
     const X = (r, i) => (num ? ax.sx(+r.x) : ax.sx(i + 1));
     if (refOn) {
