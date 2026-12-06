@@ -121,6 +121,8 @@ input[type=range]::-moz-range-thumb { width: 24px; height: 22px; border-radius: 
 .cbtn[aria-pressed=true] { background: var(--mint); color: var(--ink); }
 .cnote { margin: 0; font-size: 14px; color: inherit; opacity: .85; }
 .cnote code { font-size: 13px; background: var(--field); padding: 1px 5px; border-radius: 6px; }
+.gridwrap.tall { max-height: 340px; overflow-y: auto; }
+.gridwrap.tall thead th { position: sticky; top: 0; z-index: 1; }
 .gridwrap { overflow-x: auto; border: 2px solid var(--line); border-radius: 12px; background: var(--field); }
 .egrid { border-collapse: collapse; width: 100%; font-size: 14px; }
 .egrid th { text-align: left; font-family: Urbanist, sans-serif; font-weight: 700; padding: 6px 6px; border-bottom: 2px solid var(--line); background: var(--card2); color: var(--ink); white-space: nowrap; }

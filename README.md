@@ -17,12 +17,12 @@ Subtabs are listed in alphabetical order.
 - Mark–recapture: N = s × n / x with a worked example (Hector's dolphins) and the method's assumptions
 
 **Community** (Chapter 54)
-- Biogeographic factors: make your own versions of Figure 54.29 (species richness and evapotranspiration, after Currie 1991) and Figure 54.30 (bird species and island area, after MacArthur and Wilson 1963) from random data that follow the published patterns, with a fitted line and the species–area equation
+- Biogeographic factors: make your own versions of Figure 54.29 (species richness and evapotranspiration, after Currie 1991) and Figure 54.30 (bird species and island area, after MacArthur and Wilson 1963) from random data that follow the published patterns or from your own typed or pasted data, with a fitted line and the species–area equation
 - Ecological interactions: a printable worksheet with an answer key; the answers are picked from drop-down lists
-- Ecological succession: primary succession at Glacier Bay, a general primary sequence, and secondary succession
+- Ecological succession: trend graphs with editable data points (soil nitrogen at Glacier Bay from Figure 54.27, after Chapin et al. 1994; tropical forest recovery after farming, from Poorter et al. 2021, Science 374: 1370–1376; or your own data), plus a stages picture for primary succession at Glacier Bay, a general primary sequence, and secondary succession
 - Niches and competition: build a species-interaction diagram (for example grass, rabbit and wolf) by adding boxes and labelled arrows, or draw resource-use curves
 - Resistance and resilience: how far productivity drops after a drought and how long it takes to recover, for one community or two, with values matched to Isbell et al. (2015) and Tilman and Downing (1994)
-- Species diversity: richness, relative abundance and the Shannon index (Figure 54.12), a worked calculation, a random-data button, and an optional Simpson's index; plus how plant diversity affects productivity, stability and the populations inside a community (random data matched to the Cedar Creek experiments, Tilman et al. 2001 and 2006)
+- Species diversity: richness, relative abundance and the Shannon index (Figure 54.12), a worked calculation, a random-data button, and an optional Simpson's index; plus how plant diversity affects productivity, stability and the populations inside a community (random data matched to the Cedar Creek experiments, Tilman et al. 2001 and 2006; the productivity plots can also be edited one by one or pasted from a spreadsheet)
 - Trophic structure: bottom-up and top-down control (Figure 54.22), Lake Vesijärvi, a keystone species (Pisaster) and an ecosystem engineer (the beaver); add your own producers, consumers, keystone species and engineers
 
 **Ecosystem** (Chapter 55)

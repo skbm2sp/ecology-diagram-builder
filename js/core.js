@@ -342,7 +342,7 @@
     },
     // editable grid. cols: [{key,label,type:'text'|'num'|'select',options,w}] ; rows: array of objects (mutated in place)
     grid(parent, cols, rows, on, o = {}) {
-      const wrapEl = h('div', { class: 'gridwrap' });
+      const wrapEl = h('div', { class: 'gridwrap' + (o.tall ? ' tall' : '') });
       const tbl = h('table', { class: 'egrid' });
       const draw = () => {
         tbl.innerHTML = `<thead><tr>${cols.map((c) => `<th style="${c.w ? 'width:' + c.w : ''}">${esc(c.label)}</th>`).join('')}${o.fixed ? '' : '<th style="width:34px"><span class="vh">Remove</span></th>'}</tr></thead>`;
@@ -365,9 +365,45 @@
       draw();
       wrapEl.appendChild(tbl);
       parent.appendChild(wrapEl);
-      if (!o.fixed) { const b = h('button', { type: 'button', class: 'cbtn small' }, o.addLabel || '+ Add row'); b.addEventListener('click', () => { rows.push(o.blankRow ? o.blankRow() : {}); draw(); on(); }); parent.appendChild(b); }
+      if (!o.fixed) { const b = h('button', { type: 'button', class: 'cbtn small' }, o.addLabel || '+ Add row'); b.addEventListener('click', () => { rows.push(o.blankRow ? o.blankRow() : {}); draw(); on(); if (o.tall) wrapEl.scrollTop = wrapEl.scrollHeight; }); parent.appendChild(b); }
       return { redraw: draw };
     },
+    // paste columns copied from a spreadsheet (tab, comma or semicolon separated). kinds: ['num'|'text', ...]
+    // on(rows) gets arrays of parsed values; lines whose numeric cells do not parse (headers) are skipped
+    paste(parent, hint, kinds, on) {
+      const id = uid('p'); const w = h('label', { class: 'fld', for: id }, `<span>${esc(hint)}</span>`);
+      const ta = h('textarea', { id, rows: 4, placeholder: kinds.map((k, i) => (k === 'num' ? (i ? '25' : '1') : 'Name')).join('\t') });
+      ta.style.minHeight = '90px'; w.appendChild(ta); parent.appendChild(w);
+      const r = h('div', { class: 'crow' });
+      const b = h('button', { type: 'button', class: 'cbtn small' }, 'Replace my table with the pasted rows');
+      b.addEventListener('click', () => {
+        const rows = [];
+        ta.value.split(/\r?\n/).forEach((line) => {
+          if (!line.trim()) return;
+          let cells = line.includes('\t') ? line.split('\t') : line.includes(';') ? line.split(';') : line.includes(',') ? line.split(',') : null;
+          if (!cells) { cells = line.trim().split(/\s+/); const nn = kinds.length - 1; if (kinds[0] === 'text' && cells.length > kinds.length) cells = [cells.slice(0, cells.length - nn).join(' '), ...cells.slice(-nn)]; }
+          const req = kinds.filter((k) => k !== 'opt').length;
+          if (cells.length < req) return;
+          const num = (c) => parseFloat(String(c == null ? '' : c).trim().replace(/[−–]/g, '-'));
+          const vals = kinds.map((k, i) => (k === 'text' ? String(cells[i] == null ? '' : cells[i]).trim() : k === 'opt' ? (Number.isFinite(num(cells[i])) ? num(cells[i]) : '') : num(cells[i])));
+          if (kinds.every((k, i) => k !== 'num' || Number.isFinite(vals[i])) && vals.some((v, i) => kinds[i] !== 'text' && v !== '')) rows.push(vals);
+        });
+        on(rows);
+      });
+      r.appendChild(b); parent.appendChild(r);
+      return ta;
+    },
+  };
+  // nice limits and ticks for a log axis: 1-2-5 steps that cover lo..hi
+  ECO.logRange = function (lo, hi) {
+    lo = Math.max(lo, 1e-6); hi = Math.max(hi, lo * 1.0001);
+    const steps = [1, 2, 5], down = (v) => { const e = Math.floor(Math.log10(v)); let b = 1; for (const s of steps) if (s * Math.pow(10, e) <= v * 1.0000001) b = s; return b * Math.pow(10, e); };
+    const up = (v) => { const e = Math.floor(Math.log10(v)); for (const s of [1, 2, 5, 10]) if (s * Math.pow(10, e) >= v * 0.9999999) return s * Math.pow(10, e); return Math.pow(10, e + 1); };
+    const min = down(lo), max = up(hi), ticks = [];
+    const decades = Math.log10(max / min);
+    const use = decades > 3.2 ? [1] : decades > 1.6 ? [1, 5] : decades > 0.9 ? [1, 2, 5] : [1, 1.5, 2, 3, 5, 7];
+    for (let e = Math.floor(Math.log10(min)); e <= Math.ceil(Math.log10(max)); e++) use.forEach((s) => { const v = +(s * Math.pow(10, e)).toPrecision(6); if (v >= min * 0.9999 && v <= max * 1.0001) ticks.push(v); });
+    return { min, max, ticks };
   };
 
   /* ---------- CSV ---------- */
