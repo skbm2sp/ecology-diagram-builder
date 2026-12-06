@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ecology Diagram Builder</title>
+<meta name="description" content="Make, edit and download ecology diagrams, charts, tables and worksheets for population, community and ecosystem ecology.">
+<link rel="preload" href="fonts/jost.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/urbanist.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <svg viewBox="0 0 66 50" aria-hidden="true"><g transform="translate(2,2)"><g fill="#2b2e4a"><circle cx="18" cy="28" r="15"/><circle cx="33" cy="17" r="15"/><circle cx="47" cy="28" r="14"/><circle cx="32" cy="34" r="12"/></g><g fill="#2b2e4a"><circle cx="16" cy="26" r="16.5"/><circle cx="31" cy="15" r="16.5"/><circle cx="45" cy="26" r="15.5"/><circle cx="30" cy="32" r="13.5"/></g><g fill="#7fe0c2"><circle cx="16" cy="26" r="14"/><circle cx="31" cy="15" r="14"/><circle cx="45" cy="26" r="13"/><circle cx="30" cy="32" r="11"/></g><path d="M22 34c2-10 10-16 20-17-1 9-8 16-20 17z" fill="#cdd2f1" stroke="#2b2e4a" stroke-width="2.2" stroke-linejoin="round"/><path d="M23 33c5-5 9-8 15-12" fill="none" stroke="#2b2e4a" stroke-width="1.8" stroke-linecap="round"/></g></svg>
+    <div>
+      <h1>Ecology Diagram Builder</h1>
+      <p>Make, edit and download diagrams, charts, tables and worksheets for population, community and ecosystem ecology.</p>
+    </div>
+  </div>
+  <div class="mode"><span id="modeLbl">Diagram style</span><div class="seg" role="group" aria-labelledby="modeLbl"><button type="button" id="stColour" aria-pressed="true">Colour (slides)</button><button type="button" id="stExam" aria-pressed="false">Black and white (exam)</button></div></div>
+</header>
+<nav class="maintabs" id="maintabs" aria-label="Topics"></nav>
+<div class="subwrap"><nav class="subtabs" id="subtabs" role="tablist" aria-label="Diagrams"></nav></div>
+<main id="main">
+  <section class="stage">
+    <div class="sheet"><svg id="sheet" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Diagram"></svg></div>
+    <div class="dlbar" id="dlbar"></div>
+    <div id="toast" role="status" aria-live="polite"></div>
+    <p class="src" id="src"></p>
+  </section>
+  <aside class="ctrl" id="ctrl" aria-label="Diagram settings"></aside>
+</main>
+<footer>
+  <p>Content follows <i>Campbell Biology</i>, 12th edition (Urry, Cain, Wasserman, Minorsky and Orr; Pearson), Chapters 53 to 55. Each diagram names the concept and figure it is based on. Sample values are marked on the page.</p>
+  <p>Your edits are kept in this browser. Fonts: Jost and Urbanist (SIL Open Font License).</p>
+</footer>
+<script src="js/core.js"></script>
+<script src="js/graph.js"></script>
+<script src="js/population.js"></script>
+<script src="js/community.js"></script>
+<script src="js/ecosystem.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
