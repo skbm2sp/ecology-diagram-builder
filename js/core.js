@@ -87,6 +87,7 @@
     ink: '#2b2e4a', paper: '#ffffff', text: '#2b2e4a', muted: '#62668a', grid: '#e3e6f3',
     mint: '#7fe0c2', mintD: '#2f9e7c', lav: '#cdd2f1', lavD: '#6f79c2', butter: '#ffe9a6', butterD: '#a8840f',
     peach: '#ffd2ae', peachD: '#cc6d2f', rose: '#ffc6cd', roseD: '#c03f55', sky: '#c4e4ff', skyD: '#2f78bd', soil: '#e9d6bf', soilD: '#86603d',
+    gold: '#ffcf5c', goldD: '#8f6200', olive: '#cde6a8', oliveD: '#4f7424',
   };
   const LEVELS = {
     0: { n: 'Non-living / reservoir', band: 'Non-living', f: 'sky' },
@@ -95,6 +96,8 @@
     3: { n: 'Secondary consumer', band: 'Secondary consumers', f: 'peach' },
     4: { n: 'Tertiary consumer', band: 'Tertiary consumers', f: 'rose' },
     5: { n: 'Quaternary consumer', band: 'Quaternary consumers', f: 'lav' },
+    6: { n: 'Keystone species', band: 'Keystone species', f: 'gold', tag: 'KEYSTONE' },
+    7: { n: 'Ecosystem engineer', band: 'Ecosystem engineers', f: 'olive', tag: 'ENGINEER' },
     9: { n: 'Decomposer / microbe', band: 'Decomposers', f: 'soil' },
   };
   ECO.LEVELS = LEVELS;

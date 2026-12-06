@@ -13,7 +13,7 @@
     const make = (title, nodes, edges, opt = {}) => {
       const ids = {};
       const ns = nodes.map(([l, lv, x, y]) => { const id = nid(); ids[l] = id; return { id, label: l, level: lv, x: x || 0, y: y || 0 }; });
-      return Object.assign({ title, nodes: ns, edges: edges.map(([a, b, t, bend]) => Object.assign({ id: nid(), from: ids[a], to: ids[b], label: t || '' }, bend ? { bend } : {})), bands: false }, opt);
+      return Object.assign({ title, nodes: ns, edges: edges.map(([a, b, t, bend, both]) => Object.assign({ id: nid(), from: ids[a], to: ids[b], label: t || '' }, bend ? { bend } : {}, both ? { both: true } : {})), bands: false }, opt);
     };
     const T = cfg.templates(make, arrange);
     const firstKey = Object.keys(T)[0];
@@ -46,17 +46,18 @@
           if (l >= 1 && l <= 5) parts.push(ECO.text(16, y + 15, `Trophic level ${l}`, { size: 13, fill: P.muted }));
         });
       }
+      if (cfg.extraDraw) parts.push(cfg.extraDraw(s, P));
       const byId = Object.fromEntries(s.nodes.map((n) => [n.id, n])), B = Object.fromEntries(s.nodes.map((n) => [n.id, boxOf(s, n, L)]));
       for (const e of s.edges) {
         const a = byId[e.from], b = byId[e.to]; if (!a || !b) continue;
         const rev = s.edges.some((f) => f.from === e.to && f.to === e.from);
         const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1;
         const off = rev ? 44 : +(e.bend || 0), c = [mx - (dy / len) * off, my + (dx / len) * off];
-        const p0 = clip(a, B[a.id], c[0], c[1], 4), p1 = clip(b, B[b.id], c[0], c[1], 7);
+        const p0 = clip(a, B[a.id], c[0], c[1], e.both ? 7 : 4), p1 = clip(b, B[b.id], c[0], c[1], 7);
         const isSel = !exp && sel && sel.e === e.id, col = isSel ? SEL : P.ink;
         const d = `M${p0[0].toFixed(1)},${p0[1].toFixed(1)} Q${c[0].toFixed(1)},${c[1].toFixed(1)} ${p1[0].toFixed(1)},${p1[1].toFixed(1)}`;
         if (!exp) parts.push(`<path d="${d}" stroke="transparent" stroke-width="18" fill="none" data-e="${e.id}" style="cursor:pointer"/>`);
-        parts.push(`<path d="${d}" stroke="${col}" stroke-width="${isSel ? 3 : 2}" fill="none" marker-end="url(#${ECO.marker(col)})" pointer-events="none"/>`);
+        parts.push(`<path d="${d}" stroke="${col}" stroke-width="${isSel ? 3 : 2}" fill="none"${e.both ? ` marker-start="url(#${ECO.marker(col)})"` : ''} marker-end="url(#${ECO.marker(col)})" pointer-events="none"/>`);
         if (e.label) {
           let lx = 0.25 * p0[0] + 0.5 * c[0] + 0.25 * p1[0], ly = 0.25 * p0[1] + 0.5 * c[1] + 0.25 * p1[1];
           if (off && !blankOn(s, 'arrows')) {
@@ -73,7 +74,9 @@
       parts.push(...labs);
       for (const n of s.nodes) {
         const b = B[n.id], c = P.level(n.level), isSel = !exp && sel && sel.n === n.id, isFrom = !exp && linkFrom === n.id;
-        parts.push(`<g data-n="${n.id}" style="cursor:${connect ? 'crosshair' : 'grab'}">${ECO.box(n.x - b.w / 2, n.y - b.h / 2, b.w, b.h, { fill: c.f, stroke: isSel || isFrom ? SEL : P.ink, sw: isSel || isFrom ? 3.2 : undefined, dash: isFrom ? '6 4' : '', r: 12 })}${ECO.text(n.x, n.y + 5.5, b.t, { size: 15, weight: blankOn(s, 'nodes') ? 700 : 600, anchor: 'middle', fill: P.text })}</g>`);
+        const tag = (ECO.LEVELS[n.level] || {}).tag && !blankOn(s, 'nodes') ? ECO.LEVELS[n.level].tag : '';
+        const tagSvg = tag ? (() => { const tw = ECO.measure(tag, 10.5, 800) + 14, ty = n.y - b.h / 2 - 9; return `<rect x="${(n.x - tw / 2).toFixed(1)}" y="${ty - 8}" width="${tw.toFixed(1)}" height="16" rx="8" fill="${P.ex ? '#fff' : c.s}" stroke="${P.ink}" stroke-width="1.4"/>` + ECO.text(n.x, ty + 3.8, tag, { size: 10.5, weight: 800, anchor: 'middle', fill: P.ex ? '#111' : '#fff' }); })() : '';
+        parts.push(`<g data-n="${n.id}" style="cursor:${connect ? 'crosshair' : 'grab'}">${ECO.box(n.x - b.w / 2, n.y - b.h / 2, b.w, b.h, { fill: c.f, stroke: isSel || isFrom ? SEL : P.ink, sw: isSel || isFrom ? 3.2 : tag ? 3 : undefined, dash: isFrom ? '6 4' : '', r: 12 })}${ECO.text(n.x, n.y + 5.5, b.t, { size: 15, weight: blankOn(s, 'nodes') ? 700 : 600, anchor: 'middle', fill: P.text })}${tagSvg}</g>`);
       }
       if (!s.nodes.length && !exp) parts.push(ECO.text(W / 2, 280, 'Add an organism or reservoir on the right to start.', { size: 17, anchor: 'middle', fill: P.muted }));
       // answer key
@@ -108,7 +111,7 @@
     const edit = (fn) => { commit(); fn(); C.redraw(); refreshSel(); };
     let selBox = null, connectBtn = null;
     function delSel() { if (!sel) return; edit(() => { const s = C.state; if (sel.n) { s.edges = s.edges.filter((e) => e.from !== sel.n && e.to !== sel.n); s.nodes = s.nodes.filter((n) => n.id !== sel.n); } else s.edges = s.edges.filter((e) => e.id !== sel.e); sel = null; }); }
-    const lvOpts = cfg.groups || Object.entries(ECO.LEVELS).map(([k, l]) => [k, l.n]);
+    const lvOpts = cfg.groups || Object.entries(ECO.LEVELS).filter(([k]) => k !== '6' && k !== '7').map(([k, l]) => [k, l.n]);
     let typing = false;
     function refreshSel() {
       if (!selBox) return;
@@ -132,6 +135,7 @@
         u.button(r, 'Reverse direction', () => edit(() => { [e.from, e.to] = [e.to, e.from]; }), 'small');
         u.button(r, 'Bend', () => edit(() => { e.bend = ((+e.bend || 0) + 40 > 80 ? -80 : (+e.bend || 0) + 40); }), 'small');
         u.button(r, 'Delete arrow', delSel, 'small');
+        u.check(selBox, 'Arrowheads at both ends (for example, competition)', !!e.both, (v) => edit(() => { e.both = v; }));
       } else u.note(selBox, 'Tap a box or an arrow on the sheet to rename, regroup or delete it. Drag boxes to move them.');
     }
 
@@ -139,7 +143,7 @@
       C = ctx; bump(ctx.state); sel = null; linkFrom = null; connect = false;
       const s = ctx.state, u = ECO.ui;
       const t = u.section(el, 'Start from');
-      u.select(t, 'Template', s.template, Object.entries(T).map(([k, v]) => [k, v.name]), (v) => { commit(); const n = T[v].make(); Object.keys(s).forEach((k) => { if (!['_v', 'blanks', 'key'].includes(k)) delete s[k]; }); Object.assign(s, n, { template: v }); bump(s); ctx.rebuild(); toast(`Loaded "${T[v].name}". Undo brings back your previous diagram.`); });
+      u.select(t, 'Template', s.template, Object.entries(T).map(([k, v]) => [k, v.name]), (v) => { commit(); const n = T[v].make(); Object.keys(s).forEach((k) => { if (!['_v', 'blanks', 'key', ...(cfg.keep || [])].includes(k)) delete s[k]; }); Object.assign(s, n, { template: v }); bump(s); ctx.rebuild(); toast(`Loaded "${T[v].name}". Undo brings back your previous diagram.`); });
       const r0 = u.row(t);
       u.button(r0, 'Undo', () => { if (!past.length) return; future.push(snap()); restore(past.pop()); }, 'small');
       u.button(r0, 'Redo', () => { if (!future.length) return; past.push(snap()); restore(future.pop()); }, 'small');
@@ -151,7 +155,7 @@
       const add = () => {
         const name = nameI.value.trim(); if (!name) { nameI.focus(); toast('Type a name first.'); return; }
         const lv = +lvlS.value;
-        edit(() => { const same = s.nodes.filter((n) => +n.level === lv); const ry = rowY({ nodes: [...s.nodes, { level: lv }] }); const n = { id: nid(), label: name, level: lv, x: same.length ? Math.min(930, Math.max(...same.map((q) => q.x)) + 150) : s.bands ? 280 : 140, y: same.length ? same[0].y : Math.round(ry[lv]) }; if (same.length && Math.max(...same.map((q) => q.x)) + 150 > 930) n.y = Math.min(BOT - 25, n.y + 50); s.nodes.push(n); sel = { n: n.id }; });
+        edit(() => { const same = s.nodes.filter((n) => +n.level === lv); const ry = rowY({ nodes: [...s.nodes, { level: lv }] }); const n = { id: nid(), label: name, level: lv, x: same.length ? Math.min(930, Math.max(...same.map((q) => q.x)) + 150) : s.bands ? 280 : 140, y: same.length ? same[0].y : Math.round(ry[lv] == null ? (TOP + BOT) / 2 : ry[lv]) }; if (same.length && Math.max(...same.map((q) => q.x)) + 150 > 930) n.y = Math.min(BOT - 25, n.y + 50); s.nodes.push(n); sel = { n: n.id }; });
         nameI.value = ''; toast(`Added ${ECO.plain(name)}. Use "Draw arrows" to link it.`);
       };
       nameI.addEventListener('keydown', (e) => { if (e.key === 'Enter') add(); });
@@ -165,6 +169,7 @@
         u.check(a, 'Show trophic level bands', s.bands, (v) => edit(() => { s.bands = v; }));
       }
       u.note(a, 'For chemical formulas type <code>CO_2</code>, <code>NH_4^+</code> or <code>PO_4^3-</code>.');
+      if (cfg.extraUI) cfg.extraUI(el, ctx, edit);
       selBox = u.section(el, '');
       refreshSel();
       const ex = u.section(el, 'Exam question');

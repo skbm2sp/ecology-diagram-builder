@@ -48,6 +48,7 @@
     const svg = $('sheet');
     const c = compose(false);
     svg.setAttribute('viewBox', `0 0 ${c.W} ${c.H}`);
+    svg.parentNode.classList.toggle('fit', c.H / c.W <= 0.8); // wide diagrams shrink to fit the window; tall worksheets scroll
     svg.setAttribute('font-family', ECO.FONT_BODY);
     svg.innerHTML = c.inner;
     ctx.offset = c.off;
@@ -109,7 +110,8 @@
 
   /* ---------- boot ---------- */
   function boot() {
-    $('maintabs').innerHTML = TABS.map((t) => `<button type="button" class="cloudbtn" data-tab="${t.id}" aria-pressed="false"><span class="tabname"><svg viewBox="0 0 36 22" width="34" height="22" fill="currentColor" aria-hidden="true">${t.icon}</svg><span>${t.name}<small>${t.sub}</small></span></span></button>`).join('');
+    ECO.panels.sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' })); // subtabs in alphabetical order
+    $('maintabs').innerHTML = TABS.map((t) => `<button type="button" class="cloudbtn" data-tab="${t.id}" aria-pressed="false"><span class="tabname"><svg viewBox="0 0 36 22" width="34" height="22" fill="currentColor" aria-hidden="true">${t.icon}</svg><span>${t.name}</span></span></button>`).join('');
     $('maintabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (!b) return; const p = ECO.panels.find((x) => x.tab === b.dataset.tab); if (p) openPanel(p); });
     $('subtabs').addEventListener('click', (e) => { const b = e.target.closest('[data-id]'); if (!b) return; openPanel(ECO.panels.find((x) => x.id === b.dataset.id)); });
     $('subtabs').addEventListener('keydown', (e) => {
@@ -124,7 +126,10 @@
     ECO.initDownloads();
     const fromHash = () => ECO.panels.find((x) => '#' + x.id === location.hash);
     window.addEventListener('hashchange', () => { const p = fromHash(); if (p && p !== current) openPanel(p, false); });
-    openPanel(fromHash() || ECO.panels[0], false);
+    openPanel(fromHash() || ECO.panels.find((x) => x.tab === 'population'), false);
+    // keep the header and the diagram in view: the sticky offset follows the header's real height
+    const mast = document.querySelector('.masthead');
+    if (mast && window.ResizeObserver) new ResizeObserver(() => document.documentElement.style.setProperty('--mast', mast.offsetHeight + 'px')).observe(mast);
     // re-render once web fonts are ready so text measurement is exact
     if (document.fonts && document.fonts.load) Promise.all([document.fonts.load('400 14px Jost'), document.fonts.load('600 14px Jost'), document.fonts.load('800 20px Urbanist')]).then(() => render()).catch(() => {});
     window.addEventListener('keydown', (e) => { if (current && current.key) current.key(e, ctx); });

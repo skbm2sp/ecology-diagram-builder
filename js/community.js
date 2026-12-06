@@ -5,39 +5,56 @@
   const SRC = (c) => `Based on <i>Campbell Biology</i> 12e, ${c}.`;
 
   /* ======================= 1. Ecological interactions ======================= */
-  const INTER = [
-    { i: 'Competition', e: '−/−', c: 'Competition', d: 'Individuals of different species each use a resource that limits the survival and reproduction of both.', x: 'Lynx and foxes competing for snowshoe hares; weeds and garden plants competing for soil nutrients and water.' },
-    { i: 'Predation', e: '+/−', c: 'Exploitation', d: 'One species, the predator, kills and eats the other, the prey.', x: 'A lynx catching and eating a snowshoe hare.' },
-    { i: 'Herbivory', e: '+/−', c: 'Exploitation', d: 'An herbivore eats parts of a plant or alga, harming it but usually not killing it.', x: 'Grasshoppers, caterpillars and beetles eating leaves; sea urchins grazing on algae.' },
-    { i: 'Parasitism', e: '+/−', c: 'Exploitation', d: 'The parasite gets its nourishment from a second organism, its host, which is harmed.', x: 'Tapeworms inside a host (endoparasites); ticks and lice on its surface (ectoparasites).' },
-    { i: 'Mutualism', e: '+/+', c: 'Positive interaction', d: 'Individuals of both species benefit from the interaction.', x: 'Acacia trees and the ants that live in them; fungi and plant roots in mycorrhizae.' },
-    { i: 'Commensalism', e: '+/0', c: 'Positive interaction', d: 'Individuals of one species benefit, while those of the other are neither harmed nor helped.', x: 'Cattle egrets eating insects flushed out of the grass by grazing buffalo and cattle.' },
-  ];
-  const IN_SPEC = { cols: [{ key: 'i', label: 'Interaction', w: 150, bold: true, short: true }, { key: 'e', label: 'Effect (+/−/0)', w: 110, short: true }, { key: 'c', label: 'Category', w: 140, short: true }, { key: 'd', label: 'Description', w: 290 }, { key: 'x', label: 'Example', w: 290 }] };
+  // Campbell, Concept 54.1: the six interspecific interactions and their usual effects
+  const KINDS = [['Competition', '−/−'], ['Predation', '+/−'], ['Herbivory', '+/−'], ['Parasitism', '+/−'], ['Mutualism', '+/+'], ['Commensalism', '+/0']];
+  const EFFECTS = ['+/−', '−/+', '+/+', '−/−', '+/0', '0/+'];
   const SCEN = [
-    { q: 'Ants live in the hollow thorns of an acacia tree and feed on its nectar. The ants attack herbivores and remove fungal spores from the tree.', a: 'Mutualism (+/+)' },
-    { q: 'Cattle egrets follow grazing buffalo and eat the insects the buffalo flush out of the grass. The buffalo are not affected.', a: 'Commensalism (+/0)' },
-    { q: 'A tapeworm lives in a dog’s intestine and absorbs some of its digested food.', a: 'Parasitism (+/−)' },
-    { q: 'A lynx chases, kills and eats a snowshoe hare.', a: 'Predation (+/−)' },
-    { q: 'Weeds and tomato plants in a garden take up the same limited supply of soil nutrients and water.', a: 'Competition (−/−)' },
-    { q: 'A sea urchin grazes on kelp, eating parts of the alga without killing it.', a: 'Herbivory (+/−)' },
-    { q: 'Shade-tolerant wildflowers grow only on the dim forest floor under tall trees. The trees are not affected by the wildflowers.', a: 'Commensalism (+/0)' },
-    { q: 'Fungi in mycorrhizae receive sugars from a plant’s roots and increase the plant’s uptake of water and minerals.', a: 'Mutualism (+/+)' },
-    { q: 'Ticks attach to a deer’s skin and feed on its blood.', a: 'Parasitism (+/−)' },
-    { q: 'Lynx and foxes in the same northern forest both hunt snowshoe hares, which are in short supply.', a: 'Competition (−/−)' },
+    { q: 'Ants live in the hollow thorns of an acacia tree and feed on its nectar. The ants attack herbivores and remove fungal spores from the tree.', i: 'Mutualism', e: '+/+' },
+    { q: 'Cattle egrets follow grazing buffalo and eat the insects the buffalo flush out of the grass. The buffalo are not affected.', i: 'Commensalism', e: '+/0' },
+    { q: 'A tapeworm lives in a dog’s intestine and absorbs some of its digested food.', i: 'Parasitism', e: '+/−' },
+    { q: 'A lynx chases, kills and eats a snowshoe hare.', i: 'Predation', e: '+/−' },
+    { q: 'Weeds and tomato plants in a garden take up the same limited supply of soil nutrients and water.', i: 'Competition', e: '−/−' },
+    { q: 'A sea urchin grazes on kelp, eating parts of the alga without killing it.', i: 'Herbivory', e: '+/−' },
+    { q: 'Shade-tolerant wildflowers grow only on the dim forest floor under tall trees. The trees are not affected by the wildflowers.', i: 'Commensalism', e: '+/0' },
+    { q: 'Fungi in mycorrhizae receive sugars from a plant’s roots and increase the plant’s uptake of water and minerals.', i: 'Mutualism', e: '+/+' },
+    { q: 'Ticks attach to a deer’s skin and feed on its blood.', i: 'Parasitism', e: '+/−' },
+    { q: 'Lynx and foxes in the same northern forest both hunt snowshoe hares, which are in short supply.', i: 'Competition', e: '−/−' },
   ];
   ECO.register({
     tab: 'community', id: 'interactions', name: 'Ecological interactions',
-    intro: 'A summary table of interspecific interactions and a ready-to-print worksheet with scenarios. Edit any text.',
-    src: SRC('Concept 54.1 (interspecific interactions; summary table in the Chapter 54 review). + benefits, − is harmed, 0 is not affected'),
-    defaults: () => ({ _v: 1, title: 'Interactions between species', view: 'table', rows: INTER.map((x) => Object.assign({}, x)), blankCol: 'none', numbered: false, key: false, scen: SCEN.map((x) => Object.assign({}, x)), wsKey: false, symbols: true, nameLine: true, bank: true }),
+    intro: 'A ready-to-print worksheet: students name the interaction in each scenario and give its effect on each species. Pick each answer from the drop-down lists.',
+    src: SRC('Concept 54.1 (interspecific interactions: competition, predation, herbivory, parasitism, mutualism and commensalism). + benefits, − is harmed, 0 is not affected'),
+    defaults: () => ({ _v: 2, title: 'Worksheet: identify the interaction', scen: SCEN.map((x) => Object.assign({}, x)), wsKey: false, symbols: true, nameLine: true, bank: true }),
     ui(el, ctx) {
       const s = ctx.state, u = ECO.ui;
-      const a = u.section(el, 'View');
-      u.seg(a, '', s.view, [['table', 'Summary table'], ['worksheet', 'Worksheet']], (v) => { s.view = v; if (v === 'worksheet' && s.title === 'Interactions between species') s.title = 'Worksheet: identify the interaction'; if (v === 'table' && s.title === 'Worksheet: identify the interaction') s.title = 'Interactions between species'; ctx.rebuild(); });
-      if (s.view === 'table') { ECO.tableControls(el, ctx, IN_SPEC); return; }
-      const b = u.section(el, 'Scenarios');
-      u.cards(b, [{ key: 'q', label: 'Scenario' }, { key: 'a', label: 'Answer', short: true }], s.scen, () => ctx.redraw(), { blankRow: () => ({ q: '', a: '' }), addLabel: '+ Add scenario' });
+      const b = u.section(el, 'Scenarios and answers');
+      const usual = Object.fromEntries(KINDS);
+      const list = ECO.h('div', { class: 'cards' }); b.appendChild(list);
+      const drawCards = () => {
+        list.innerHTML = '';
+        s.scen.forEach((sc, i) => {
+          const c = ECO.h('div', { class: 'rcard' });
+          const hd = ECO.h('div', { class: 'rhead' }, `<span>Scenario ${i + 1}</span>`);
+          const x = ECO.h('button', { type: 'button', class: 'xbtn', 'aria-label': `Remove scenario ${i + 1}` }, '×');
+          x.addEventListener('click', () => { if (s.scen.length <= 1) return; s.scen.splice(i, 1); drawCards(); ctx.redraw(); });
+          hd.appendChild(x); c.appendChild(hd);
+          const ql = ECO.h('label', {}, 'Scenario'); const q = ECO.h('textarea', { rows: 3 }); q.value = sc.q; q.addEventListener('input', () => { sc.q = q.value; ctx.redraw(); }); ql.appendChild(q); c.appendChild(ql);
+          const row = ECO.h('div', { class: 'row2' });
+          const il = ECO.h('label', {}, 'Answer: interaction'); const is = ECO.h('select', {});
+          is.innerHTML = KINDS.map(([k]) => `<option${k === sc.i ? ' selected' : ''}>${k}</option>`).join('');
+          const el2 = ECO.h('label', {}, 'Answer: effects (first / second species)'); const es = ECO.h('select', {});
+          const fillE = () => { es.innerHTML = EFFECTS.map((e) => `<option${e === sc.e ? ' selected' : ''}>${e}</option>`).join(''); };
+          fillE();
+          is.addEventListener('change', () => { sc.i = is.value; sc.e = usual[sc.i]; drawCards(); ctx.redraw(); });
+          es.addEventListener('change', () => { sc.e = es.value; drawCards(); ctx.redraw(); }); // redraw the cards so the check message updates
+          il.appendChild(is); el2.appendChild(es); row.appendChild(il); row.appendChild(el2); c.appendChild(row);
+          if (sc.e !== usual[sc.i] && !(sc.e.split('/').reverse().join('/') === usual[sc.i])) c.appendChild(ECO.h('p', { class: 'warn' }, `Check this: ${sc.i.toLowerCase()} is usually ${usual[sc.i]}.`));
+          list.appendChild(c);
+        });
+      };
+      drawCards();
+      u.button(b, '+ Add scenario', () => { s.scen.push({ q: '', i: 'Predation', e: '+/−' }); drawCards(); ctx.redraw(); }, 'small');
+      u.note(b, 'Effects are written for the first-named species, then the second. Choosing an interaction fills in its usual effects; change them if your scenario names the species the other way round.');
       const c = u.section(el, 'Layout');
       u.check(c, 'Name and date line at the top', s.nameLine, (v) => { s.nameLine = v; ctx.redraw(); });
       u.check(c, 'Key to the symbols +, − and 0', s.symbols, (v) => { s.symbols = v; ctx.redraw(); });
@@ -46,7 +63,6 @@
     },
     draw(ctx) {
       const s = ctx.state, P = ECO.pal();
-      if (s.view === 'table') return ECO.tableSheet(ctx, IN_SPEC);
       let out = '', y = 10;
       if (s.nameLine) { out += T(30, y + 16, 'Name:', { size: 16, weight: 600 }) + ECO.blank(84, y + 18, 480) + T(600, y + 16, 'Date:', { size: 16, weight: 600 }) + ECO.blank(648, y + 18, 320); y += 46; }
       const b = ECO.textBlock(30, y + 16, 'For each scenario, name the interaction and write its effect on each species (the first-named species, then the second).', 940, { size: 16 }); out += b.svg; y += b.h + 14;
@@ -55,7 +71,7 @@
         out += ECO.box(30, y, 940, bh, { fill: P.ex ? '#fff' : '#f4f6fe', r: 12, shadow: false });
         let yy = y + 28;
         if (s.symbols) { out += T(48, yy, '+ = the species benefits   ·   − = the species is harmed   ·   0 = the species is not affected', { size: 15.5, weight: 600 }); yy += 32; }
-        if (s.bank) { const names = [...new Set(s.scen.map((x) => String(x.a || '').replace(/\s*\(.*\)\s*$/, '')).filter(Boolean))].sort(); out += T(48, yy, 'Word bank:  ' + names.join('   •   '), { size: 15.5 }); }
+        if (s.bank) out += T(48, yy, 'Word bank:  ' + KINDS.map((k) => k[0]).sort().join('   •   '), { size: 15.5 });
         y += bh + 18;
       }
       s.scen.forEach((sc, i) => {
@@ -69,38 +85,49 @@
         out += ECO.line(30, y + 4, 970, y + 4, { color: P.grid, w: 1.5 });
         out += T(30, y + 30, 'Answer key', { size: 16, weight: 700, head: true });
         const half = Math.ceil(s.scen.length / 2);
-        s.scen.forEach((sc, i) => { out += T(30 + (i >= half ? 470 : 0), y + 56 + (i % half) * 23, `${i + 1}.  ${sc.a}`, { size: 14.5 }); });
+        s.scen.forEach((sc, i) => { out += T(30 + (i >= half ? 470 : 0), y + 56 + (i % half) * 23, `${i + 1}.  ${sc.i} (${sc.e})`, { size: 14.5 }); });
         y += 66 + half * 23;
       }
       return { w: 1000, h: y, body: out };
     },
-    csv(ctx) { const s = ctx.state; return s.view === 'table' ? ECO.tableCsv(ctx, IN_SPEC) : ECO.csv([['No.', 'Scenario', 'Answer'], ...s.scen.map((x, i) => [i + 1, x.q, x.a])]); },
+    csv(ctx) { const s = ctx.state; return ECO.csv([['No.', 'Scenario', 'Interaction', 'Effects (first/second species)'], ...s.scen.map((x, i) => [i + 1, x.q, x.i, x.e])]); },
   });
 
   /* ======================= 2. Niches & competition ======================= */
-  function barnacle(x, y, sz, P, fill) {
-    return `<path d="M${x - sz},${y} L${x - sz * 0.45},${y - sz * 1.05} L${x + sz * 0.45},${y - sz * 1.05} L${x + sz},${y} Z" fill="${fill}" stroke="${P.ink}" stroke-width="1.2" stroke-linejoin="round"/><path d="M${x - sz * 0.3},${y - sz * 1.05} L${x},${y - sz * 0.7} L${x + sz * 0.3},${y - sz * 1.05}" fill="none" stroke="${P.ink}" stroke-width="1"/>`;
-  }
+  const NG = ECO.graphPanel({
+    version: 2, legend: true, keep: ['view', 'sp', 'axis', 'shade'],
+    addTitle: 'Add an organism', placeholder: 'e.g. Deer', defaultGroup: 2, nodeWord: 'Organisms (letters A, B, C)',
+    connectHint: 'Tap the food (or first species), then the eater (or second species).',
+    note: 'Arrows point from the food to the eater. For competition or mutualism, select the arrow and turn on arrowheads at both ends. Write the effect on each species in the arrow label.',
+    templates: (make) => ({
+      grass: { name: 'Grassland: grass, rabbit, wolf', make: () => make('Interactions in a grassland', [['Grass', 1, 500, 500], ['Rabbit', 2, 500, 300], ['Wolf', 3, 500, 100]], [['Grass', 'Rabbit', 'herbivory (rabbit +, grass −)'], ['Rabbit', 'Wolf', 'predation (wolf +, rabbit −)']]) },
+      forest: { name: 'Northern forest: lynx, fox, hare', make: () => make('Interactions in a northern forest', [['Plants', 1, 470, 510], ['Snowshoe hare', 2, 470, 320], ['Lynx', 3, 250, 110], ['Fox', 3, 690, 110], ['Ticks', 3, 840, 320]], [['Plants', 'Snowshoe hare', 'herbivory (hare +, plant −)'], ['Snowshoe hare', 'Lynx', 'predation (lynx +, hare −)'], ['Snowshoe hare', 'Fox', 'predation (fox +, hare −)'], ['Lynx', 'Fox', 'competition (−/−)', 0, true], ['Snowshoe hare', 'Ticks', 'parasitism (tick +, hare −)']]) },
+      blank: { name: 'Blank sheet', make: () => make('Interactions between species', [], []) },
+    }),
+  });
   ECO.register({
     tab: 'community', id: 'niches', name: 'Niches and competition',
-    intro: 'Show how competition shrinks a fundamental niche to a realized niche (Connell’s barnacles), or draw overlapping resource-use curves.',
-    src: SRC('Concept 54.1, Figures 54.2 and 54.3 (resource partitioning; Connell 1961, barnacles Chthamalus and Balanus)'),
-    defaults: () => ({ _v: 1, title: 'Fundamental and realized niches', view: 'barnacles', sp: [{ n: 'Species A', m: 35, w: 13 }, { n: 'Species B', m: 65, w: 13 }], axis: 'Resource gradient (for example, prey size or perch height)', shade: true }),
+    intro: 'Build a diagram of how species interact (who eats whom, who competes), or draw overlapping resource-use curves to show niches and competition.',
+    src: SRC('Concept 54.1 (interspecific interactions, the ecological niche and resource partitioning, Figure 54.2). Example organisms are typical, not data from a study'),
+    defaults: () => Object.assign(NG.defaults(), { _v: 2, view: 'build', sp: [{ n: 'Species A', m: 35, w: 13 }, { n: 'Species B', m: 65, w: 13 }], axis: 'Resource gradient (for example, prey size or perch height)', shade: true }),
     ui(el, ctx) {
       const s = ctx.state, u = ECO.ui;
       const a = u.section(el, 'View');
-      u.seg(a, '', s.view, [['barnacles', 'Connell’s barnacles'], ['curves', 'Resource-use curves']], (v) => { s.view = v; if (v === 'curves' && s.title === 'Fundamental and realized niches') s.title = 'Resource partitioning'; if (v === 'barnacles' && s.title === 'Resource partitioning') s.title = 'Fundamental and realized niches'; ctx.rebuild(); });
-      if (s.view === 'barnacles') { u.note(a, 'Campbell, Figure 54.3: when Balanus was removed, Chthamalus spread into the lower area. Competition makes the realized niche of Chthamalus much smaller than its fundamental niche.'); return; }
+      u.seg(a, '', s.view, [['build', 'Build a diagram'], ['curves', 'Resource-use curves']], (v) => { s.view = v; if (v === 'curves') { s._buildTitle = s.title; s.title = s._curveTitle || 'Resource partitioning'; } else { s._curveTitle = s.title; s.title = s._buildTitle || 'Interactions in a grassland'; } ctx.rebuild(); });
+      if (s.view === 'build') { NG.ui(el, ctx); return; }
       const b = u.section(el, 'Species');
       u.text(b, 'Label for the x-axis', s.axis, (v) => { s.axis = v; ctx.redraw(); });
       u.grid(b, [{ key: 'n', label: 'Name' }, { key: 'm', label: 'Centre (0–100)', type: 'num' }, { key: 'w', label: 'Spread', type: 'num' }], s.sp, () => ctx.redraw(), { min: 1, blankRow: () => ({ n: 'Species ' + String.fromCharCode(65 + s.sp.length), m: 50, w: 12 }), addLabel: '+ Add species' });
       u.check(b, 'Shade where niches overlap (competition)', s.shade, (v) => { s.shade = v; ctx.redraw(); });
       u.note(b, 'Move the centres closer to show strong competition. Two species with identical niches cannot coexist permanently (competitive exclusion).');
     },
+    mount(ctx) { if (ctx.state.view === 'build') NG.mount(ctx); },
+    key(e, ctx) { if (ctx.state.view === 'build') NG.key(e, ctx); },
+    csv(ctx) { const s = ctx.state; return s.view === 'build' ? NG.csv(ctx) : ECO.csv([['Species', 'Centre (0–100)', 'Spread'], ...s.sp.map((x) => [x.n, x.m, x.w])]); },
     draw(ctx) {
       const s = ctx.state, P = ECO.pal();
+      if (s.view === 'build') return NG.draw(ctx);
       let out = '';
-      if (s.view === 'curves') {
         const ax = ECO.axes({ x: 90, y: 20, w: 850, h: 360, xmin: 0, xmax: 100, ymin: 0, ymax: 1.15, xticks: [], ystep: 5, xlabel: s.axis, ylabel: 'Resource use', ylabelOff: 30, grid: false });
         out += ax.svg.replace(/<text[^>]*>0<\/text>/, '');
         const f = (sp, x) => Math.exp(-0.5 * Math.pow((x - +sp.m) / Math.max(1, +sp.w), 2));
@@ -120,50 +147,27 @@
         else if (s.shade && s.sp.length > 1) note = 'Shaded: resources used by more than one species, where competition occurs.';
         if (note) out += T(ax.x + ax.w / 2, ax.y + ax.h + 74, note, { size: 15, anchor: 'middle', weight: 600 });
         return { w: 1000, h: 490, body: out };
-      }
-      // Connell's barnacles: two rock panels
-      const panel = (x, title, chth, bal, sub) => {
-        const w = 440, top = 30, hi = 150, lo = 300, bottom = 400;
-        let o = `<rect x="${x}" y="${top}" width="${w}" height="${bottom - top}" fill="${P.ex ? '#fff' : '#e9e4f5'}" stroke="${P.ink}" stroke-width="2"/>`;
-        o += `<rect x="${x}" y="${lo}" width="${w}" height="${bottom - lo}" fill="${P.ex ? '#f1f1f1' : P.COL.sky}" stroke="${P.ink}" stroke-width="2"/>`;
-        o += `<path d="M${x} ${lo} q 27.5 -10 55 0 t 55 0 t 55 0 t 55 0 t 55 0 t 55 0 t 55 0 t 55 0" fill="none" stroke="${P.ink}" stroke-width="1.5"/>`;
-        o += ECO.line(x, hi, x + w, hi, { color: P.ink, w: 1.5, dash: '8 5' }) + T(x + w - 8, hi - 8, 'High tide', { size: 14, anchor: 'end', weight: 600 });
-        o += T(x + w - 8, lo - 10, 'Low tide', { size: 14, anchor: 'end', weight: 600 }) + T(x + w / 2, 360, 'Ocean', { size: 15, anchor: 'middle', weight: 600 });
-        const r = ECO.rng(x + 11);
-        // keep barnacles clear of the tide labels and of each other
-        const busy = [[x + w - 95, hi - 28, x + w, hi + 6], [x + w - 90, lo - 30, x + w, lo]];
-        const pts = [];
-        const place = (y0, y1, n, fill) => {
-          let q = '';
-          for (let i = 0, tries = 0; i < n && tries < 2000; tries++) {
-            const bx = x + 160 + r() * (w - 180), by = y0 + 12 + r() * (y1 - y0 - 14);
-            if (busy.some(b => bx > b[0] - 12 && bx < b[2] + 12 && by > b[1] - 10 && by < b[3] + 10)) continue;
-            if (pts.some(p => Math.hypot(p[0] - bx, p[1] - by) < 22)) continue;
-            pts.push([bx, by]); q += barnacle(bx, by, 9, P, fill); i++;
-          }
-          return q;
-        };
-        if (chth) o += place(chth[0], chth[1], chth[2], P.ex ? '#fff' : P.COL.peach);
-        if (bal) o += place(bal[0], bal[1], bal[2], P.ex ? '#9a9a9a' : P.COL.lavD);
-        o += T(x + w / 2, bottom + 30, title, { size: 18, weight: 800, anchor: 'middle', head: true });
-        o += ECO.textBlock(x + w / 2, bottom + 54, sub, w - 20, { size: 14.5, anchor: 'middle' }).svg;
-        return o;
-      };
-      out += panel(30, 'Balanus present', [56, 196, 24], [204, 298, 26], 'Chthamalus is found higher on the rocks; Balanus occupies the lower zone.');
-      out += panel(530, 'Balanus removed', [56, 298, 44], null, 'Chthamalus spreads into the region formerly occupied by Balanus.');
-      const br = (x, y0, y1, label) => `<path d="M${x},${y0} h-10 V${y1} h10" fill="none" stroke="${P.ink}" stroke-width="2"/>` + ECO.textBlock(x - 16, (y0 + y1) / 2 - 8, label, 92, { size: 13.5, anchor: 'end', weight: 600 }).svg;
-      out += br(180, 60, 198, 'Chthamalus realized niche');
-      out += br(180, 206, 296, 'Balanus realized niche');
-      out += br(680, 60, 296, 'Chthamalus fundamental niche');
-      out += barnacle(330, 524, 10, P, P.ex ? '#fff' : P.COL.peach) + T(348, 522, 'Chthamalus', { size: 14.5, italic: true });
-      out += barnacle(530, 524, 10, P, P.ex ? '#9a9a9a' : P.COL.lavD) + T(548, 522, 'Balanus', { size: 14.5, italic: true });
-      return { w: 1000, h: 540, body: out };
-    },
+          },
   });
 
   /* ======================= 3. Species diversity ======================= */
   const shannon = (counts) => { const N = counts.reduce((a, b) => a + b, 0); return N ? -counts.filter((c) => c > 0).reduce((a, c) => a + (c / N) * Math.log(c / N), 0) : 0; };
   const simpson = (counts) => { const N = counts.reduce((a, b) => a + b, 0); return N > 1 ? 1 - counts.reduce((a, c) => a + c * (c - 1), 0) / (N * (N - 1)) : 0; };
+  // Random whole-number counts for two communities: one fairly even, one dominated by a single species (which is which is random).
+  function randomCommunities() {
+    const R = Math.random, ri = (a, b) => a + Math.floor(R() * (b - a + 1));
+    const k = ri(3, 8);
+    const even = () => { const base = ri(8, 30); return Array.from({ length: k }, () => Math.max(1, Math.round(base * (0.75 + R() * 0.5)))); };
+    const uneven = () => {
+      const N = ri(60, 200), dom = Math.round(N * (0.5 + R() * 0.3)), rest = Array.from({ length: k - 1 }, () => R() + 0.15), sum = rest.reduce((x, y) => x + y, 0);
+      const c = [dom, ...rest.map((w) => Math.max(0, Math.round(((N - dom) * w) / sum)))];
+      if (R() < 0.3) c[ri(1, k - 1)] = 0; // sometimes a species is absent, so richness differs too
+      for (let i = c.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [c[i], c[j]] = [c[j], c[i]]; }
+      return c;
+    };
+    const [A, B] = R() < 0.5 ? [even(), uneven()] : [uneven(), even()];
+    return A.map((a, i) => ({ sp: String.fromCharCode(65 + i), a, b: B[i] }));
+  }
   ECO.register({
     tab: 'community', id: 'diversity', name: 'Species diversity',
     intro: 'Compare two communities by species richness, relative abundance and the Shannon diversity index (H). The example is Campbell’s two forests.',
@@ -175,6 +179,7 @@
       const r = u.row(a);
       u.text(r, 'First community', s.names[0], (v) => { s.names[0] = v; ctx.redraw(); });
       u.text(r, 'Second community', s.names[1], (v) => { s.names[1] = v; ctx.redraw(); });
+      u.button(a, 'Random data', () => { s.rows = randomCommunities(); ctx.rebuild(); ctx.toast('New random counts. Every value on the sheet is calculated from them.'); }, 'pri');
       u.grid(a, [{ key: 'sp', label: 'Species' }, { key: 'a', label: 'First', type: 'num' }, { key: 'b', label: 'Second', type: 'num' }], s.rows, () => ctx.redraw(), { blankRow: () => ({ sp: String.fromCharCode(65 + s.rows.length), a: 0, b: 0 }), addLabel: '+ Add species' });
       const b = u.section(el, 'Show');
       u.seg(b, 'Chart', s.chart, [['bars', 'Bars per species'], ['stack', 'Stacked 100%']], (v) => { s.chart = v; ctx.redraw(); });
@@ -218,206 +223,130 @@
       let hgt = s.chart === 'stack' ? 400 : 462;
       if (s.work !== 'none') {
         const C = s.work === 'a' ? A : B, N = s.work === 'a' ? NA : NB, name = s.work === 'a' ? s.names[0] : s.names[1];
-        const wr = s.rows.map((r, i) => { const p = N ? C[i] / N : 0; return [r.sp, fmt(C[i], 0), p ? p.toFixed(3) : '0', p ? Math.log(p).toFixed(3).replace('-', '−') : '—', p ? (p * Math.log(p)).toFixed(3).replace('-', '−') : '0']; });
+        const wr = s.rows.map((r, i) => { const p = N ? C[i] / N : 0; return [r.sp, fmt(C[i], 0), p ? p.toFixed(3) : '0', p ? Math.log(p).toFixed(3).replace('-', '−') : '—', p ? (p * Math.log(p)).toFixed(4).replace('-', '−') : '0']; });
         out += T(30, hgt, `Worked calculation for ${ECO.plain(name)}`, { size: 17, weight: 800, head: true });
         const t2 = ECO.sheetTable(30, hgt + 14, [{ label: 'Species', w: 130, align: 'middle' }, { label: 'Number', w: 130, align: 'middle' }, { label: 'p (relative abundance)', w: 200, align: 'middle' }, { label: 'ln p', w: 150, align: 'middle' }, { label: 'p ln p', w: 150, align: 'middle' }], wr, { size: 13.5, zebra: true });
         out += t2.svg;
         const sum = C.reduce((acc, c) => acc + (N && c ? (c / N) * Math.log(c / N) : 0), 0);
-        out += T(30, hgt + 14 + t2.h + 28, `H = −(sum of p ln p) = −(${sum.toFixed(3).replace('-', '−')}) = ${(-sum).toFixed(2)}`, { size: 16, weight: 700 });
-        hgt += t2.h + 60;
+        out += T(30, hgt + 14 + t2.h + 28, `H = −(sum of p ln p) = −(${sum.toFixed(4).replace('-', '−')}) = ${(-sum).toFixed(2)}`, { size: 16, weight: 700 });
+        out += T(30, hgt + 14 + t2.h + 50, 'Values in the table are rounded; the sum is worked out from the unrounded values.', { size: 13, fill: P.muted, italic: true });
+        hgt += t2.h + 80;
       }
       return { w: 1000, h: hgt, body: out };
     },
     csv(ctx) { const s = ctx.state; const A = s.rows.map((r) => +r.a || 0), B = s.rows.map((r) => +r.b || 0), NA = A.reduce((x, y) => x + y, 0), NB = B.reduce((x, y) => x + y, 0); return ECO.csv([['Species', s.names[0] + ' count', s.names[0] + ' p', s.names[1] + ' count', s.names[1] + ' p'], ...s.rows.map((r, i) => [r.sp, A[i], NA ? (A[i] / NA).toFixed(4) : 0, B[i], NB ? (B[i] / NB).toFixed(4) : 0]), ['Shannon H', '', shannon(A).toFixed(3), '', shannon(B).toFixed(3)], ['Simpson 1-D', '', simpson(A).toFixed(3), '', simpson(B).toFixed(3)]]); },
   });
 
-  /* ======================= 4. Stability & disturbance ======================= */
+  /* ======================= 4. Resistance & resilience ======================= */
+  // Schematic response curve: function falls by `drop` % over 1.5 time units, then recovers;
+  // 95 % of the lost function is back exactly `rec` time units after the lowest point.
+  const FALL = 1.5, K95 = Math.pow(Math.log(20) / 1.2, 1 / 1.6);
+  const respAt = (c, dt) => (dt <= 0 ? 100 : dt < FALL ? 100 - (c.drop * dt) / FALL : 100 - c.drop * Math.exp(-1.2 * Math.pow((dt - FALL) / (Math.max(1, c.rec) / K95), 1.6)));
   ECO.register({
-    tab: 'community', id: 'stability', name: 'Stability and disturbance',
-    intro: 'Show how communities resist and recover from a disturbance, or graph the intermediate disturbance hypothesis.',
-    src: SRC('Concept 54.2 (diversity and community stability, Cedar Creek) and Concept 54.3 (intermediate disturbance hypothesis, Figure 54.24). Curves are schematic'),
-    defaults: () => ({ _v: 1, title: 'Community response to a disturbance', view: 'response', a: { n: 'Higher-diversity community', drop: 25, rec: 20 }, b: { n: 'Lower-diversity community', drop: 60, rec: 55 }, terms: true, reasons: true }),
+    tab: 'community', id: 'stability', name: 'Resistance and resilience',
+    intro: 'Compare how two communities respond to the same disturbance: how far their function drops (resistance) and how quickly they recover (resilience).',
+    src: SRC('Concept 54.2 (species diversity and community stability: higher-diversity communities withstand and recover from stresses such as drought better). Curves are schematic, with sample values. The terms resistance and resilience are not defined in Campbell; they are the standard ecological names for withstanding and recovering from a disturbance'),
+    defaults: () => ({ _v: 2, title: 'Resistance and resilience after a disturbance', a: { n: 'Higher-diversity community', drop: 25, rec: 20 }, b: { n: 'Lower-diversity community', drop: 60, rec: 55 }, t0: 20, unit: 'years', ylab: 'Community function (for example, biomass production)', terms: true, mark: 'b', table: true }),
     ui(el, ctx) {
       const s = ctx.state, u = ECO.ui;
-      const v = u.section(el, 'View');
-      u.seg(v, '', s.view, [['response', 'Resistance and resilience'], ['idh', 'Intermediate disturbance']], (x) => { s.view = x; if (x === 'idh' && s.title === 'Community response to a disturbance') s.title = 'The intermediate disturbance hypothesis'; if (x === 'response' && s.title === 'The intermediate disturbance hypothesis') s.title = 'Community response to a disturbance'; ctx.rebuild(); });
-      if (s.view === 'idh') { u.check(v, 'Explain low, intermediate and high disturbance', s.reasons, (x) => { s.reasons = x; ctx.redraw(); }); return; }
       [['a', 'First community'], ['b', 'Second community']].forEach(([k, lab]) => {
         const c = u.section(el, lab);
         u.text(c, 'Name', s[k].n, (x) => { s[k].n = x; ctx.redraw(); });
-        u.range(c, 'Drop in function (lower = more resistant)', s[k].drop, (x) => { s[k].drop = x; ctx.redraw(); }, { min: 0, max: 90, show: (x) => x + '%' });
-        u.range(c, 'Recovery time (lower = more resilient)', s[k].rec, (x) => { s[k].rec = x; ctx.redraw(); }, { min: 5, max: 70 });
+        u.range(c, 'Drop in function (smaller drop = more resistant)', s[k].drop, (x) => { s[k].drop = x; ctx.redraw(); }, { min: 0, max: 90, show: (x) => x + '%' });
+        u.range(c, 'Time to recover 95% (shorter = more resilient)', s[k].rec, (x) => { s[k].rec = x; ctx.redraw(); }, { min: 5, max: 70, show: (x) => `${x} ${s.unit}` });
       });
+      const g = u.section(el, 'Graph');
+      u.range(g, 'Time of the disturbance', s.t0, (x) => { s.t0 = x; ctx.redraw(); }, { min: 5, max: 25, show: (x) => `${x} ${s.unit}` });
+      const r = u.row(g);
+      u.text(r, 'Time unit', s.unit, (x) => { s.unit = x; ctx.rebuild(); });
+      u.text(g, 'Label for the y-axis', s.ylab, (x) => { s.ylab = x; ctx.redraw(); });
       const t = u.section(el, 'Show');
-      u.check(t, 'Label resistance and resilience', s.terms, (x) => { s.terms = x; ctx.redraw(); });
-      u.note(t, 'Campbell: higher-diversity communities are generally more productive, better able to withstand and recover from stresses such as drought, and more stable year to year.');
+      u.check(t, 'Mark resistance and resilience on the graph', s.terms, (x) => { s.terms = x; ctx.redraw(); });
+      if (s.terms) u.seg(t, 'Mark them for', s.mark, [['a', 'First community'], ['b', 'Second community'], ['both', 'Both']], (x) => { s.mark = x; ctx.redraw(); });
+      u.check(t, 'Table comparing the two communities', s.table, (x) => { s.table = x; ctx.redraw(); });
+      u.note(t, 'Campbell: higher-diversity communities are generally more productive, better able to withstand and recover from stresses such as drought, and show less year-to-year variation.');
     },
     draw(ctx) {
       const s = ctx.state, P = ECO.pal();
       let out = '';
-      if (s.view === 'idh') {
-        const ax = ECO.axes({ x: 90, y: 20, w: 850, h: 330, xmin: 0, xmax: 100, ymin: 0, ymax: 1.1, xticks: [], ystep: 5, xlabel: 'Level of disturbance (frequency and intensity)', ylabel: 'Species diversity', ylabelOff: 30, grid: false });
-        out += ax.svg.replace(/<text[^>]*>0<\/text>/, '');
-        const pts = []; for (let x = 0; x <= 100; x += 1) pts.push([ax.sx(x), ax.sy(0.15 + 0.85 * Math.exp(-0.5 * Math.pow((x - 50) / 19, 2)))]);
-        out += ECO.series(pts, 0, { w: 4 });
-        ['Low', 'Intermediate', 'High'].forEach((l, i) => { out += T(ax.sx(12 + i * 38), ax.y + ax.h + 22, l, { size: 15, weight: 700, anchor: 'middle' }); });
-        let hgt = 420;
-        if (s.reasons) {
-          const R = [['Low disturbance', 'Competitively dominant species exclude less competitive ones.'], ['Intermediate disturbance', 'Habitats open up for less competitive species, but conditions rarely exceed their tolerances or recovery rates.'], ['High disturbance', 'Stresses exceed the tolerances of many species, or disturbance is so frequent that slow-growing or slow-colonizing species are excluded.']];
-          R.forEach(([h, t], i) => { const x = 30 + i * 320; out += ECO.box(x, hgt, 300, 128, { fill: i === 1 ? P.fill('mint') : P.fill('lav'), r: 14 }); out += T(x + 16, hgt + 28, h, { size: 16, weight: 800, head: true }); out += ECO.textBlock(x + 16, hgt + 52, t, 268, { size: 14 }).svg; });
-          hgt += 150;
-        }
-        return { w: 1000, h: hgt, body: out };
-      }
-      const ax = ECO.axes({ x: 90, y: 30, w: 850, h: 340, xmin: 0, xmax: 100, ymin: 0, ymax: 110, xticks: [], ystep: 500, xlabel: 'Time', ylabel: 'Community function (e.g. biomass production)', ylabelOff: 30, grid: false });
-      out += ax.svg.replace(/<text[^>]*>0<\/text>/, '');
-      const t0 = 20;
-      const curve = (c) => { const pts = []; for (let t = 0; t <= 100; t += 0.5) { let v = 100; if (t >= t0) { const dt = t - t0; v = 100 - c.drop * Math.exp(-Math.pow(dt / Math.max(1, c.rec / 2.5), 1.6) * 1.2) * (dt < 2 ? dt / 2 : 1); } pts.push([ax.sx(t), ax.sy(v)]); } return pts; };
+      const t0 = Math.max(1, +s.t0 || 20), tEnd = Math.max(100, t0 + FALL + Math.max(+s.a.rec, +s.b.rec) + 10);
+      const tick = tEnd <= 100 ? 10 : 20, xmax = Math.ceil(tEnd / tick) * tick;
+      const ax = ECO.axes({ x: 100, y: 34, w: 840, h: 340, xmin: 0, xmax, ymin: 0, ymax: 110, ystep: 20, yfmt: (v) => (v <= 100 ? v + '%' : ''), xlabel: `Time (${s.unit})`, ylabel: s.ylab, ylabelOff: 64, grid: false });
+      out += ax.svg;
+      out += ECO.line(ax.sx(0), ax.sy(100), ax.sx(xmax), ax.sy(100), { color: P.grid, w: 1.5, dash: '6 5' });
+      const curve = (c) => { const pts = []; for (let t = 0; t <= xmax + 1e-9; t += 0.25) pts.push([ax.sx(t), ax.sy(respAt(c, t - t0))]); return pts; };
       [s.a, s.b].forEach((c, i) => { out += ECO.series(curve(c), i); });
-      out += ECO.arrow(ax.sx(t0), ax.y - 6, ax.sx(t0), ax.y + 30, { w: 2.5 }) + T(ax.sx(t0), ax.y - 12, 'Disturbance', { size: 15, weight: 700, anchor: 'middle' });
+      out += ECO.arrow(ax.sx(t0), ax.y - 8, ax.sx(t0), ax.y + 22, { w: 2.5 }) + T(ax.sx(t0), ax.y - 14, 'Disturbance', { size: 15, weight: 700, anchor: 'middle' });
       if (s.terms) {
-        const c = s.b, yb = ax.sy(100 - c.drop * 0.93);
-        out += `<path d="M${ax.sx(t0) - 18},${ax.sy(100)} V${yb}" stroke="${P.ink}" stroke-width="2" fill="none" marker-start="url(#${ECO.marker(P.ink)})" marker-end="url(#${ECO.marker(P.ink)})"/>`;
-        out += T(ax.sx(t0) - 26, (ax.sy(100) + yb) / 2 + 5, 'Resistance', { size: 14.5, weight: 700, anchor: 'end', halo: '#fff' });
-        const xr = ax.sx(Math.min(98, t0 + c.rec + 4));
-        out += `<path d="M${ax.sx(t0 + 2)},${yb + 26} H${xr}" stroke="${P.ink}" stroke-width="2" fill="none" marker-start="url(#${ECO.marker(P.ink)})" marker-end="url(#${ECO.marker(P.ink)})"/>`;
-        out += T((ax.sx(t0 + 2) + xr) / 2, yb + 48, 'Resilience (time to recover)', { size: 14.5, weight: 700, anchor: 'middle', halo: '#fff' });
+        const which = s.mark === 'both' ? [[s.a, 0], [s.b, 1]] : [[s.mark === 'a' ? s.a : s.b, s.mark === 'a' ? 0 : 1]];
+        which.forEach(([c, i], k) => {
+          const col = which.length > 1 ? P.series[i] : P.ink, yb = ax.sy(100 - c.drop), xl = ax.sx(t0) - 16 - k * 16;
+          if (c.drop > 3) {
+            out += `<path d="M${xl},${ax.sy(100)} V${yb}" stroke="${col}" stroke-width="2" fill="none" marker-start="url(#${ECO.marker(col)})" marker-end="url(#${ECO.marker(col)})"/>`;
+            if (k === which.length - 1) { const big = which.length > 1 ? Math.max(+s.a.drop, +s.b.drop) : +c.drop; out += T(xl - 10, (ax.sy(100) + ax.sy(100 - big)) / 2 + 5, 'Resistance', { size: 14.5, weight: 700, anchor: 'end', halo: '#fff' }); }
+          }
+          const x1 = ax.sx(t0 + FALL), x2 = ax.sx(t0 + FALL + +c.rec), yr = yb + 22 + k * 30;
+          out += ECO.line(x1, yb, x1, yr + 6, { color: col, w: 1.2, dash: '3 3' }) + ECO.line(x2, ax.sy(respAt(c, FALL + +c.rec)), x2, yr + 6, { color: col, w: 1.2, dash: '3 3' });
+          out += `<path d="M${x1},${yr} H${x2}" stroke="${col}" stroke-width="2" fill="none" marker-start="url(#${ECO.marker(col)})" marker-end="url(#${ECO.marker(col)})"/>`;
+          out += T((x1 + x2) / 2, yr + 20, `Resilience: ${fmt(+c.rec, 1)} ${s.unit} to recover`, { size: 14, weight: 700, anchor: 'middle', halo: '#fff', fill: which.length > 1 ? P.series[i] : P.text });
+        });
       }
-      out += ECO.legend(ax.x + 10, ax.y + ax.h + 70, [{ label: s.a.n, i: 0 }, { label: s.b.n, i: 1 }]).svg;
-      let hgt = ax.y + ax.h + 86;
-      if (s.terms) { out += ECO.textBlock(ax.x + 10, hgt + 10, 'Resistance: how little a community changes when disturbed. Resilience: how quickly it returns to its earlier state.', 840, { size: 14, fill: P.muted }).svg; hgt += 30; }
+      out += ECO.legend(ax.x + 10, ax.y + ax.h + 66, [{ label: s.a.n, i: 0 }, { label: s.b.n, i: 1 }]).svg;
+      let hgt = ax.y + ax.h + 84;
+      if (s.table) {
+        const res = (x, y) => (x === y ? 'Equal' : x < y ? 'More' : 'Less');
+        const rows = [[s.a.n, s.a.drop + '%', `${fmt(+s.a.rec, 1)} ${s.unit}`, res(+s.a.drop, +s.b.drop), res(+s.a.rec, +s.b.rec)], [s.b.n, s.b.drop + '%', `${fmt(+s.b.rec, 1)} ${s.unit}`, res(+s.b.drop, +s.a.drop), res(+s.b.rec, +s.a.rec)]];
+        const tb = ECO.sheetTable(30, hgt + 6, [{ label: 'Community', w: 260 }, { label: 'Drop in function', w: 160, align: 'middle' }, { label: 'Time to recover 95%', w: 190, align: 'middle' }, { label: 'Resistance', w: 165, align: 'middle' }, { label: 'Resilience', w: 165, align: 'middle' }], rows, { size: 14, zebra: true });
+        out += tb.svg; hgt += tb.h + 16;
+      }
+      out += ECO.textBlock(30, hgt + 14, 'Resistance: how little a community changes when it is disturbed (a smaller drop means more resistant). Resilience: how quickly it returns to its earlier state (a shorter recovery means more resilient).', 940, { size: 14, fill: P.muted }).svg;
+      hgt += 54;
       return { w: 1000, h: hgt, body: out };
     },
+    csv(ctx) { const s = ctx.state; return ECO.csv([['Community', 'Drop in function (%)', `Time to recover 95% (${s.unit})`], [s.a.n, s.a.drop, s.a.rec], [s.b.n, s.b.drop, s.b.rec]]); },
   });
 
   /* ======================= 5. Trophic structure ======================= */
-  const LVLN = ['Primary producers', 'Primary consumers', 'Secondary consumers', 'Tertiary consumers', 'Quaternary consumers'];
-  const ROLE = ['Plant / alga', 'Herbivore', 'Carnivore', 'Carnivore', 'Carnivore'];
-  const CTRL_PRE = {
-    general: { name: 'General (Campbell Figure 54.22)', levels: ['Limiting nutrient supply', 'Primary producers', 'Primary consumers', 'Secondary consumers', 'Tertiary consumers'] },
-    lake: { name: 'Lake Vesijärvi, Finland', levels: ['Nutrients', 'Cyanobacteria and algae', 'Zooplankton', 'Roach (fish)', 'Pike perch'] },
-    grass: { name: 'Grassland with five trophic levels', levels: ['Soil nutrients', 'Grasses', 'Mice', 'Snakes', 'Raccoons', 'Bobcats'] },
-  };
-  const IMPACT = [
-    { t: 'Foundation species', d: 'Large or abundant species with strong effects on the community; they often provide habitat or food and may be competitively dominant.', x: 'Trees; desert shrubs such as creosote; kelp. When chestnut blight killed American chestnuts, seven moth and butterfly species that fed on them became extinct.' },
-    { t: 'Keystone species', d: 'Usually not abundant, but exert strong control on community structure through their pivotal ecological roles.', x: 'The sea star Pisaster limits a competitively dominant mussel and so maintains the diversity of an intertidal community.' },
-    { t: 'Ecosystem engineers', d: 'Species that create or dramatically alter their physical environment.', x: 'Beavers fell trees, build dams and create ponds, turning forest into flooded wetland.' },
-  ];
-  const IM_SPEC = { cols: [{ key: 't', label: 'Type of species', w: 190, bold: true, short: true }, { key: 'd', label: 'Description', w: 380 }, { key: 'x', label: 'Example', w: 380 }], rowsKey: 'impact' };
-  function predict(n, model, p, sign) {
-    return [...Array(n).keys()].map((i) => {
-      if (model === 'bottom') return i >= p ? sign : 0;
-      if (i === 0 && p > 0) return null; // nutrients are not part of the top-down cascade as Campbell describes it
-      return i <= p ? sign * ((p - i) % 2 ? -1 : 1) : 0;
-    });
-  }
-  ECO.register({
-    tab: 'community', id: 'trophic', name: 'Trophic structure',
-    intro: 'Food chains labelled by trophic level, bottom-up and top-down control with a “what if?” predictor, and a table of species with large impacts.',
-    src: SRC('Concept 54.2, Figures 54.16 and 54.17 (food chains and the Antarctic marine food web), 54.22 (bottom-up and top-down control) and 54.23; foundation and keystone species, ecosystem engineers'),
-    defaults: () => ({ _v: 1, title: 'Trophic levels in food chains', view: 'chain', chains: [{ n: 'A terrestrial food chain', o: ['Grass', 'Grasshopper', 'Mouse', 'Snake', 'Hawk'] }, { n: 'A marine food chain', o: ['Phytoplankton', 'Krill', 'Fish', 'Squid', 'Sperm whale'] }], two: true, roles: true, preset: 'general', levels: CTRL_PRE.general.levels.slice(), cmode: 'compare', model: 'top', pert: 4, sign: 1, impact: IMPACT.map((x) => Object.assign({}, x)), blankCol: 'none', numbered: false, key: false }),
-    ui(el, ctx) {
+  const TG_GROUPS = [[0, 'Nutrients / non-living'], [1, 'Primary producer'], [2, 'Primary consumer'], [3, 'Secondary consumer'], [4, 'Tertiary consumer'], [5, 'Quaternary consumer'], [6, 'Keystone species'], [7, 'Ecosystem engineer'], [9, 'Decomposer']];
+  const chain5 = (names) => names.map((n, i) => [n, i, 560, 520 - i * 110]);
+  const links = (names) => names.slice(0, -1).map((n, i) => [n, names[i + 1], '']);
+  const GEN = ['Limiting nutrient supply', 'Primary producers', 'Primary consumers', 'Secondary consumers', 'Tertiary consumers'];
+  const LAKE = ['Nutrients', 'Cyanobacteria', 'Zooplankton', 'Roach (fish)', 'Pike perch'];
+  const TP = ECO.graphPanel({
+    version: 2, legend: true, groups: TG_GROUPS, defaultGroup: 3,
+    addTitle: 'Add a consumer or other species', placeholder: 'e.g. Fox',
+    nodeWord: 'Boxes (letters A, B, C)',
+    connectHint: 'Tap the food first, then the organism that eats it.',
+    note: 'Small arrows show food moving up the chain (from the food to the eater). The large side arrow shows the direction of control.',
+    templates: (make) => ({
+      bottom: { name: 'Bottom-up control (Figure 54.22)', make: () => make('Bottom-up control', chain5(GEN), links(GEN), { control: 'up' }) },
+      top: { name: 'Top-down control (Figure 54.22)', make: () => make('Top-down control', chain5(GEN), links(GEN), { control: 'down' }) },
+      lake: { name: 'Top-down control: Lake Vesijärvi', make: () => make('Top-down control in Lake Vesijärvi', chain5(LAKE), links(LAKE), { control: 'down' }) },
+      keystone: { name: 'Keystone species: the sea star Pisaster', make: () => make('A keystone species: the sea star Pisaster', [['Pisaster (sea star)', 6, 400, 100], ['Mussels (Mytilus)', 2, 400, 310], ['Phytoplankton', 1, 400, 510], ['Other invertebrates', 2, 800, 310], ['Algae on the rocks', 1, 800, 510]], [['Phytoplankton', 'Mussels (Mytilus)', 'food'], ['Mussels (Mytilus)', 'Pisaster (sea star)', 'food: the sea star limits the mussels'], ['Mussels (Mytilus)', 'Other invertebrates', 'compete for space', 0, true], ['Mussels (Mytilus)', 'Algae on the rocks', 'compete for space', 0, true]], { control: 'none' }) },
+      engineer: { name: 'Ecosystem engineer: the beaver', make: () => make('An ecosystem engineer: the beaver', [['Trees', 1, 300, 500], ['Beaver', 7, 300, 300], ['Dam and pond (flooded wetland)', 0, 690, 300], ['Fish', 3, 520, 90], ['Frogs', 3, 700, 90], ['Water birds', 3, 880, 90]], [['Trees', 'Beaver', 'food and building material'], ['Beaver', 'Dam and pond (flooded wetland)', 'fells trees, builds dams'], ['Dam and pond (flooded wetland)', 'Fish', 'new habitat'], ['Dam and pond (flooded wetland)', 'Frogs', 'new habitat'], ['Dam and pond (flooded wetland)', 'Water birds', 'new habitat'], ['Dam and pond (flooded wetland)', 'Trees', 'floods and kills trees', -60]], { control: 'none' }) },
+      blank: { name: 'Blank sheet', make: () => make('Trophic structure', [], [], { control: 'none' }) },
+    }),
+    extraDraw(s, P) {
+      if (s.control !== 'up' && s.control !== 'down') return '';
+      const up = s.control === 'up', x = 70, y1 = up ? 540 : 30, y2 = up ? 30 : 540;
+      let o = ECO.blockArrow(x, y1, x, y2, 46, { fill: P.ex ? '#e6e6e6' : '#d9dce8' });
+      o += ECO.text(x + 1, 285, up ? 'BOTTOM-UP CONTROL' : 'TOP-DOWN CONTROL', { size: 15, weight: 800, anchor: 'middle', rotate: -90, fill: P.ink });
+      o += ECO.textBlock(112, up ? 40 : 520, up ? 'Nutrient supply or the availability of food at lower levels limits the abundance of organisms at higher levels.' : 'The abundance of organisms at higher levels controls the abundance of organisms at lower levels.', 230, { size: 13, fill: P.muted }).svg;
+      return o;
+    },
+    extraUI(el, ctx, edit) {
       const s = ctx.state, u = ECO.ui;
-      const v = u.section(el, 'View');
-      const titles = { chain: 'Trophic levels in food chains', control: 'Bottom-up and top-down control', impact: 'Species with a large impact on their community' };
-      u.select(v, 'Diagram', s.view, [['chain', 'Food chains and trophic levels'], ['control', 'Bottom-up and top-down control'], ['impact', 'Foundation, keystone and engineer species']], (x) => { if (Object.values(titles).includes(s.title)) s.title = titles[x]; s.view = x; s.blankCol = 'none'; ctx.rebuild(); });
-      if (s.view === 'impact') { ECO.tableControls(el, ctx, IM_SPEC); return; }
-      if (s.view === 'chain') {
-        s.chains.forEach((c, k) => {
-          if (k === 1 && !s.two) return;
-          const sec = u.section(el, k ? 'Second chain' : 'First chain');
-          u.text(sec, 'Heading', c.n, (x) => { c.n = x; ctx.redraw(); });
-          LVLN.slice().reverse().forEach((l) => { const i = LVLN.indexOf(l); u.text(sec, l, c.o[i], (x) => { c.o[i] = x; ctx.redraw(); }); });
-        });
-        const o = u.section(el, 'Show');
-        u.check(o, 'Show a second chain beside the first', s.two, (x) => { s.two = x; ctx.rebuild(); });
-        u.check(o, 'Label roles (plant, herbivore, carnivore)', s.roles, (x) => { s.roles = x; ctx.redraw(); });
-        u.note(o, 'Leave a box empty for a shorter chain. Decomposers, which consume remains from every level, are not shown.');
-        return;
-      }
-      const a = u.section(el, 'Levels (bottom to top)');
-      u.select(a, 'Start from', s.preset, Object.entries(CTRL_PRE).map(([k, p]) => [k, p.name]), (x) => { s.preset = x; s.levels = CTRL_PRE[x].levels.slice(); s.pert = s.levels.length - 1; ctx.rebuild(); });
-      s.levels.forEach((l, i) => u.text(a, i === 0 ? 'Bottom (nutrients)' : `Trophic level ${i}`, l, (x) => { s.levels[i] = x; ctx.redraw(); }));
-      const b = u.section(el, 'Diagram');
-      u.seg(b, '', s.cmode, [['compare', 'Compare both models'], ['whatif', 'What if…?']], (x) => { s.cmode = x; ctx.rebuild(); });
-      if (s.cmode === 'whatif') {
-        u.seg(b, 'Model', s.model, [['bottom', 'Bottom-up'], ['top', 'Top-down']], (x) => { s.model = x; ctx.redraw(); });
-        u.select(b, 'Change the abundance of', Math.min(s.pert, s.levels.length - 1), s.levels.map((l, i) => [i, ECO.plain(l)]), (x) => { s.pert = +x; ctx.redraw(); });
-        u.seg(b, 'Change', s.sign, [[1, 'Increase'], [-1, 'Decrease']], (x) => { s.sign = +x; ctx.redraw(); });
-        u.note(b, 'Bottom-up: a change spreads up to higher levels only. Top-down: it spreads down as alternating +/− effects (a trophic cascade).');
-      }
+      const c = u.section(el, 'Direction of control');
+      u.seg(c, '', s.control || 'none', [['up', 'Bottom-up'], ['down', 'Top-down'], ['none', 'No arrow']], (v) => edit(() => { s.control = v; }));
+      u.note(c, s.control === 'down' ? 'Top-down: removing the top carnivores should increase primary carnivores, decrease herbivores and increase producers; effects alternate (+/−) down the chain.' : s.control === 'up' ? 'Bottom-up: adding nutrients should increase every higher level; changing the predators should not affect the lower levels.' : 'Choose a direction to draw the large control arrow beside the food chain.');
+      u.note(c, 'To mark a species as a keystone species or an ecosystem engineer, add it (or select it) and choose that group. It gets a label above its box.');
     },
-    draw(ctx) {
-      const s = ctx.state, P = ECO.pal();
-      let out = '';
-      if (s.view === 'impact') return ECO.tableSheet(ctx, IM_SPEC);
-      if (s.view === 'chain') {
-        const rowH = 92, base = 20 + rowH * 4 + 26;
-        LVLN.forEach((l, i) => {
-          const y = base - i * rowH;
-          out += `<rect x="0" y="${y - rowH / 2 + 4}" width="1000" height="${rowH - 8}" fill="${P.ex ? (i % 2 ? '#fff' : '#f2f2f2') : P.level(i + 1).f}" opacity="${P.ex ? 1 : 0.35}"/>`;
-          out += T(24, y + 5, l, { size: 16, weight: 700, fill: P.ex ? '#111' : P.level(i + 1).s });
-        });
-        const cols = s.two ? [s.chains[0], s.chains[1]] : [s.chains[0]];
-        cols.forEach((c, k) => {
-          const cx = s.two ? 440 + k * 310 : 600;
-          out += T(cx, base + rowH / 2 + 30, c.n, { size: 17, weight: 800, anchor: 'middle', head: true });
-          let prev = null;
-          c.o.forEach((name, i) => {
-            if (!String(name || '').trim()) return;
-            const y = base - i * rowH, w = Math.max(130, ECO.measure(name, 16, 600) + 34);
-            out += ECO.box(cx - w / 2, y - 22, w, 44, { fill: P.level(i + 1).f, r: 12 });
-            out += T(cx, y + 6, name, { size: 16, weight: 600, anchor: 'middle' });
-            if (s.roles) out += T(cx + w / 2 + 10, y + 5, ROLE[i], { size: 13, italic: true, fill: P.muted });
-            if (prev != null) out += ECO.arrow(cx, prev - 24, cx, y + 27, { w: 2.4 });
-            prev = y;
-          });
-        });
-        out += T(500, base + rowH / 2 + 58, 'Arrows trace the transfer of chemical energy in food from one trophic level to the next.', { size: 14, anchor: 'middle', fill: P.muted });
-        return { w: 1000, h: base + rowH / 2 + 70, body: out };
-      }
-      const L = s.levels, n = L.length;
-      const column = (x, w, model, preds) => {
-        const bh = 50, gap = 26, top = 60, H = n * bh + (n - 1) * gap;
-        let o = T(x + w / 2, 26, model === 'bottom' ? 'Bottom-up control' : 'Top-down control', { size: 20, weight: 800, anchor: 'middle', head: true });
-        for (let i = 0; i < n; i++) {
-          const y = top + (n - 1 - i) * (bh + gap);
-          const pr = preds ? preds[i] : 0;
-          const fill = pr == null ? '#f4f4f4' : preds && pr > 0 ? P.fill('mint') : preds && pr < 0 ? P.fill('rose') : i === 0 ? P.fill('sky') : P.level(Math.min(i, 5)).f;
-          o += ECO.box(x + 70, y, w - 140, bh, { fill, r: 12 });
-          o += T(x + w / 2 - (preds ? 30 : 0), y + bh / 2 + 6, L[i], { size: 15.5, weight: 600, anchor: 'middle' });
-          if (preds) o += T(x + w - 84, y + bh / 2 + (pr ? 9 : 6), pr == null ? '–' : pr > 0 ? '↑' : pr < 0 ? '↓' : 'no change', { size: pr ? 26 : 13.5, weight: 800, anchor: 'end', fill: P.text });
-          if (i > 0) o += ECO.arrow(x + 100, y + bh + gap - 2, x + 100, y + bh + 4, { w: 1.8 });
-        }
-        const ax0 = x + 34, ya = top + H, yb = top;
-        o += model === 'bottom' ? ECO.blockArrow(ax0, ya, ax0, yb, 26) : ECO.blockArrow(ax0, yb, ax0, ya, 26);
-        return { svg: o, h: top + H };
-      };
-      if (s.cmode === 'compare') {
-        const a = column(20, 470, 'bottom'), b = column(510, 470, 'top');
-        out += a.svg + b.svg;
-        let y = a.h + 28;
-        out += ECO.textBlock(30, y, 'Bottom-up: nutrient supply or the availability of food at lower levels limits the abundance of organisms at higher levels.', 440, { size: 14.5 }).svg;
-        out += ECO.textBlock(520, y, 'Top-down: the abundance of organisms at higher levels controls the abundance of organisms at lower levels.', 440, { size: 14.5 }).svg;
-        y += 60;
-        out += T(500, y + 6, 'Large arrows show the direction of control. Small arrows show the transfer of food up the food chain.', { size: 13.5, anchor: 'middle', fill: P.muted });
-        return { w: 1000, h: y + 20, body: out };
-      }
-      const p = Math.min(s.pert, n - 1), preds = predict(n, s.model, p, s.sign);
-      const c = column(20, 600, s.model, preds);
-      out += c.svg;
-      const lines = [`If ${ECO.plain(L[p])} ${s.sign > 0 ? 'increase' : 'decrease'}:`];
-      for (let i = n - 1; i >= 0; i--) { if (i === p) continue; const v = preds[i]; lines.push(`${ECO.plain(L[i])}: ${v == null ? 'not part of this model' : v > 0 ? 'increase' : v < 0 ? 'decrease' : 'no change'}`); }
-      let y = 76;
-      const boxH = 30 + lines.length * 26 + 64;
-      out += ECO.box(650, 50, 330, boxH, { fill: P.ex ? '#fff' : '#f5f6fe', r: 14, shadow: false });
-      lines.forEach((l, i) => { out += ECO.textBlock(668, y + i * 26, l, 300, { size: i ? 14.5 : 15.5, weight: i ? 400 : 800 }).svg; });
-      y += lines.length * 26 + 8;
-      out += ECO.textBlock(668, y, s.model === 'top' ? 'Effects move down the food chain as alternating +/− effects: a trophic cascade.' : 'Effects move up the food chain; changes at higher levels do not reach lower levels.', 300, { size: 13.5, fill: P.muted, italic: true }).svg;
-      return { w: 1000, h: Math.max(c.h + 20, 50 + boxH + 20), body: out };
-    },
-    csv(ctx) { const s = ctx.state; if (s.view === 'impact') return ECO.tableCsv(ctx, IM_SPEC); if (s.view === 'chain') return ECO.csv([['Trophic level', ...s.chains.map((c) => c.n)], ...LVLN.map((l, i) => [l, ...s.chains.map((c) => c.o[i] || '')])]); const p = Math.min(s.pert, s.levels.length - 1); const b = predict(s.levels.length, 'bottom', p, s.sign), t = predict(s.levels.length, 'top', p, s.sign); const w = (v) => (v == null ? 'not in model' : v > 0 ? 'increase' : v < 0 ? 'decrease' : 'no change'); return ECO.csv([['Level (bottom to top)', 'Bottom-up prediction', 'Top-down prediction'], ...s.levels.map((l, i) => [l, w(b[i]), w(t[i])])]); },
   });
+  ECO.register(Object.assign(TP, {
+    tab: 'community', id: 'trophic', name: 'Trophic structure',
+    intro: 'Build food chains to show bottom-up and top-down control, and mark keystone species and ecosystem engineers. Add any consumer, drag boxes and draw arrows.',
+    src: SRC('Concept 54.2: bottom-up and top-down controls (Figure 54.22), Lake Vesijärvi (Figure 54.23), the keystone species Pisaster (Figure 54.20) and the beaver as an ecosystem engineer (Figure 54.21)'),
+  }));
 
   /* ======================= 6. Ecological succession ======================= */
   const SUCC = {

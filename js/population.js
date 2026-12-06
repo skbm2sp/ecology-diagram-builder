@@ -390,6 +390,8 @@
     return AGES.map((a, i) => { const share = (w[i] / tot) * 100, fem = i > 12 ? 0.53 + (i - 12) * 0.025 : 0.495; return { age: a, m: +(share * (1 - fem)).toFixed(1), f: +(share * fem).toFixed(1) }; });
   }
   const PRE_NAMES = { rapid: 'Rapid growth', slow: 'Slow growth', decline: 'No growth or decrease' };
+  // smallest of 1, 1.5, 2, 2.5, 3, 4, 5, 6, 8 (times a power of ten) that is at least v, so the axis has a tidy middle tick
+  const halfNice = (v) => { for (let e = Math.pow(10, Math.floor(Math.log10(Math.max(v, 1e-6))) - 1); ; e *= 10) for (const c of [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8]) if (c * e >= v - 1e-9) return c * e; };
   function pyramid(x, y, w, h, rows, P, o = {}) {
     let s = '';
     const gap = o.gap == null ? 64 : o.gap, half = (w - gap) / 2, n = rows.length, bh = h / n;
@@ -397,29 +399,82 @@
     const cx = x + w / 2;
     const step = o.small ? mx / 2 : mx <= 2 ? 0.5 : mx <= 6 ? 1 : mx <= 12 ? 2 : 5;
     for (let v = 0; v <= mx + 1e-9; v += step) {
-      for (const sgn of [-1, 1]) { const xx = cx + sgn * (gap / 2 + (v / mx) * half); s += ECO.line(xx, y, xx, y + h, { color: P.grid, w: 1 }); s += T(xx, y + h + 18, fmt(v, 1), { size: o.small ? 11.5 : 13, anchor: 'middle' }); }
+      for (const sgn of [-1, 1]) {
+        const xx = cx + sgn * (gap / 2 + (v / mx) * half), outer = o.small && v > mx - 1e-9;
+        s += ECO.line(xx, y, xx, y + h, { color: P.grid, w: 1 });
+        s += T(xx, y + h + 18, fmt(v, 2), { size: o.small ? 11.5 : 13, anchor: outer ? (sgn < 0 ? 'start' : 'end') : 'middle' }); // outer labels sit inward so neighbouring pyramids never touch
+      }
     }
     rows.forEach((r, i) => {
       const yy = y + h - (i + 1) * bh, mw = ((+r.m || 0) / mx) * half, fw = ((+r.f || 0) / mx) * half;
-      s += `<rect x="${cx - gap / 2 - mw}" y="${yy + 1}" width="${mw}" height="${bh - 2}" fill="${P.ex ? '#9a9a9a' : P.COL.lav}" stroke="${P.ink}" stroke-width="1.2"/>`;
-      s += `<rect x="${cx + gap / 2}" y="${yy + 1}" width="${fw}" height="${bh - 2}" fill="${P.ex ? '#ffffff' : P.COL.mint}" stroke="${P.ink}" stroke-width="1.2"/>`;
-      if (!o.small || i % 2 === 0) s += T(cx, yy + bh / 2 + 4.5, r.age, { size: o.small ? 11.5 : 13, anchor: 'middle' });
+      const hl = o.hi === i;
+      s += `<rect x="${cx - gap / 2 - mw}" y="${yy + 1}" width="${mw}" height="${bh - 2}" fill="${hl ? (P.ex ? '#333' : P.COL.peachD) : P.ex ? '#9a9a9a' : P.COL.lav}" stroke="${P.ink}" stroke-width="1.2"/>`;
+      s += `<rect x="${cx + gap / 2}" y="${yy + 1}" width="${fw}" height="${bh - 2}" fill="${hl ? (P.ex ? '#333' : P.COL.peachD) : P.ex ? '#ffffff' : P.COL.mint}" stroke="${P.ink}" stroke-width="1.2"/>`;
+      s += T(cx, yy + bh / 2 + 4.5, r.age, { size: o.small ? 11.5 : 13, anchor: 'middle' });
     });
     s += T(cx - gap / 2 - half / 2, y - 12, o.ml || 'Male', { size: o.small ? 14 : 16, weight: 700, anchor: 'middle' });
     s += T(cx + gap / 2 + half / 2, y - 12, o.fl || 'Female', { size: o.small ? 14 : 16, weight: 700, anchor: 'middle' });
     s += T(cx, y + h + 40, o.unit || 'Percent of population', { size: o.small ? 13 : 14.5, anchor: 'middle', weight: 600 });
     return s;
   }
+  /* Population projection in 5-year steps (cohort-component method).
+     Each step: every age class moves up one class, multiplied by its 5-year survival; the 85+ class keeps its survivors;
+     births come from women aged 15–49. Counts are whole numbers, so a cohort can be followed exactly from one pyramid to the next. */
+  const TRENDS = {
+    growing: { name: 'Growing', tfr: [3.6, 5.2], mort: [2.2, 3.2], inf: [0.93, 0.96], shape: 'rapid' },
+    stable: { name: 'Stable', tfr: [1.95, 2.25], mort: [0.9, 1.2], inf: [0.985, 0.995], shape: 'slow' },
+    shrinking: { name: 'Shrinking', tfr: [1.05, 1.5], mort: [0.8, 1.05], inf: [0.993, 0.998], shape: 'decline' },
+  };
+  const ASFR = [0.07, 0.22, 0.28, 0.23, 0.13, 0.06, 0.01]; // share of a woman's lifetime births in each 5-year class from 15–19 to 45–49 (sums to 1)
+  function project(seed, trend, snaps) {
+    const r = ECO.rng(seed), lerp = (a) => a[0] + r() * (a[1] - a[0]);
+    const kind = trend === 'random' ? ['growing', 'stable', 'shrinking'][Math.floor(r() * 3)] : trend, T = TRENDS[kind];
+    const tfr = lerp(T.tfr), mort = lerp(T.mort), inf = lerp(T.inf), n = AGES.length;
+    const mu = (a, male) => (0.0004 + 0.00003 * Math.exp(0.095 * a)) * mort * (male ? 1.3 : 1); // yearly death rate at age a
+    const surv = (i, male) => Math.exp(-5 * mu(i === n - 1 ? 90 : 5 * i + 5, male)); // survival over the next 5 years
+    const step = (P, round) => {
+      const Q = { m: Array(n).fill(0), f: Array(n).fill(0) };
+      for (const sx of ['m', 'f']) {
+        for (let i = 0; i < n - 1; i++) Q[sx][i + 1] += P[sx][i] * surv(i, sx === 'm');
+        Q[sx][n - 1] += P[sx][n - 1] * surv(n - 1, sx === 'm');
+      }
+      let births = 0; ASFR.forEach((w, k) => { births += P.f[k + 3] * tfr * w; });
+      Q.m[0] = births * 0.512 * inf; Q.f[0] = births * 0.488 * inf;
+      if (round) for (const sx of ['m', 'f']) Q[sx] = Q[sx].map(Math.round);
+      return Q;
+    };
+    // start from the trend's typical shape, let it settle for 60 years, then scale to a random total
+    const base = preset(T.shape);
+    let P = { m: base.map((x) => x.m * (0.92 + r() * 0.16)), f: base.map((x) => x.f * (0.92 + r() * 0.16)) };
+    for (let k = 0; k < 12; k++) P = step(P, false);
+    const target = Math.round(80000 + r() * 820000), tot = [...P.m, ...P.f].reduce((a, b) => a + b, 0);
+    P = { m: P.m.map((v) => Math.round((v * target) / tot)), f: P.f.map((v) => Math.round((v * target) / tot)) };
+    const out = [P];
+    for (let k = 1; k < snaps; k++) out.push(P = step(P, true));
+    return { kind, tfr, snaps: out };
+  }
   ECO.register({
     tab: 'population', id: 'age-structure', name: 'Age structure',
-    intro: 'Draw age-structure pyramids. Compare the three typical shapes, or enter your own data for one population.',
-    src: SRC('Concept 53.6 and Figure 53.23 (age-structure pyramids). The preset numbers are illustrative shapes, not census data'),
-    defaults: () => ({ _v: 1, title: 'Age-structure pyramids', view: 'compare', preset: 'rapid', rows: preset('rapid'), ml: 'Male', fl: 'Female', label: 'Rapid growth', notes: true }),
+    intro: 'See how one population’s age structure changes every 5 years (randomly generated data), or draw a single pyramid from your own data.',
+    src: SRC('Concept 53.6 and Figure 53.23 (age-structure pyramids). The 5-year series is randomly generated with a cohort projection (survival and births), not census data'),
+    defaults: () => ({ _v: 2, title: 'Change in age structure every 5 years', view: 'time', seed: 20261206, trend: 'random', snaps: 4, year0: 2025, scale: 'count', cohort: true, preset: 'rapid', rows: preset('rapid'), ml: 'Male', fl: 'Female', label: 'Rapid growth' }),
     ui(el, ctx) {
       const s = ctx.state, u = ECO.ui;
       const a = u.section(el, 'View');
-      u.seg(a, '', s.view, [['compare', 'Compare 3 shapes'], ['single', 'One population']], (v) => { s.view = v; ctx.rebuild(); });
-      if (s.view === 'compare') { u.check(a, 'Explain what each shape predicts', s.notes, (v) => { s.notes = v; ctx.redraw(); }); u.note(a, 'Values are illustrative. Switch to "One population" to enter real data, for example from a census.'); return; }
+      u.seg(a, '', s.view, [['time', 'Every 5 years (random data)'], ['single', 'One population (your data)']], (v) => { s.view = v; if (v === 'single' && s.title === 'Change in age structure every 5 years') s.title = 'Age-structure pyramid'; if (v === 'time' && s.title === 'Age-structure pyramid') s.title = 'Change in age structure every 5 years'; ctx.rebuild(); });
+      if (s.view === 'time') {
+        const b = u.section(el, 'Random data');
+        u.button(b, 'New random population', () => { s.seed = Math.floor(Math.random() * 1e9); ctx.rebuild(); }, 'pri');
+        u.select(b, 'Population trend', s.trend, [['random', 'Random'], ['growing', 'Growing (high birth rate)'], ['stable', 'Stable (about replacement)'], ['shrinking', 'Shrinking (low birth rate)']], (v) => { s.trend = v; ctx.rebuild(); });
+        u.seg(b, 'Number of pyramids', String(s.snaps), [['3', '3 (10 years)'], ['4', '4 (15 years)']], (v) => { s.snaps = +v; ctx.redraw(); });
+        u.num(b, 'First year', s.year0, (v) => { s.year0 = v; ctx.redraw(); }, { min: 1800, max: 2200, step: 5 });
+        const c = u.section(el, 'Show');
+        u.seg(c, 'Bar lengths', s.scale, [['count', 'Number of people'], ['pct', 'Percent of population']], (v) => { s.scale = v; ctx.redraw(); });
+        u.check(c, 'Highlight one cohort as it ages', s.cohort, (v) => { s.cohort = v; ctx.redraw(); });
+        const d = project(s.seed, s.trend, s.snaps);
+        u.note(c, `This population: ${TRENDS[d.kind].name.toLowerCase()}, about ${d.tfr.toFixed(1)} children per woman. Each pyramid is the one before it moved up one 5-year age class, minus deaths, plus new births.`);
+        return;
+      }
       const b = u.section(el, 'Data');
       u.select(b, 'Start from a shape', s.preset, [['rapid', 'Rapid growth (bottom-heavy)'], ['slow', 'Slow growth (even until old age)'], ['decline', 'No growth or decrease (narrow base)']], (v) => { s.preset = v; s.rows = preset(v); s.label = PRE_NAMES[v]; ctx.rebuild(); });
       u.text(b, 'Label under the pyramid', s.label, (v) => { s.label = v; ctx.redraw(); });
@@ -431,55 +486,35 @@
     },
     draw(ctx) {
       const s = ctx.state, P = ECO.pal();
-      if (s.view === 'compare') {
+      if (s.view === 'time') {
+        const d = project(s.seed, s.trend, s.snaps), n = d.snaps.length;
+        const tots = d.snaps.map((q) => [...q.m, ...q.f].reduce((a, b) => a + b, 0));
+        const rowsOf = (q, k) => AGES.map((age, i) => (s.scale === 'pct' ? { age, m: (q.m[i] / tots[k]) * 100, f: (q.f[i] / tots[k]) * 100 } : { age, m: q.m[i] / 1000, f: q.f[i] / 1000 }));
+        const all = d.snaps.map(rowsOf), mx = halfNice(Math.max(...all.flatMap((rw) => rw.flatMap((x) => [x.m, x.f]))));
+        const gap = 18, w = (960 - gap * (n - 1)) / n;
         let out = '';
-        const mx = 6;
-        ['rapid', 'slow', 'decline'].forEach((k, i) => {
-          const x = 24 + i * 324;
-          out += pyramid(x, 30, 290, 380, preset(k), P, { small: true, gap: 44, max: k === 'rapid' ? 10 : mx });
-          out += T(x + 145, 476, PRE_NAMES[k], { size: 19, weight: 800, anchor: 'middle', head: true });
-          if (s.notes) out += ECO.textBlock(x + 145, 500, k === 'rapid' ? 'Bottom-heavy: many young people who will reach reproductive age, so growth continues.' : k === 'slow' ? 'Fairly even until older, post-reproductive ages: the population grows slowly.' : 'Small base: fewer people below reproductive age, so the population is projected to shrink.', 290, { size: 14, anchor: 'middle', fill: P.muted }).svg;
+        all.forEach((rw, k) => {
+          const x = 20 + k * (w + gap);
+          out += pyramid(x, 34, w, 400, rw, P, { small: true, gap: 40, max: mx, ml: s.ml, fl: s.fl, unit: s.scale === 'pct' ? 'Percent of population' : 'People (thousands)', hi: s.cohort ? k : -1 });
+          out += T(x + w / 2, 500, String(+s.year0 + 5 * k), { size: 20, weight: 800, anchor: 'middle', head: true });
+          out += T(x + w / 2, 522, `Total: ${fmt(tots[k], 0)}`, { size: 14, anchor: 'middle' });
+          if (k) { const ch = ((tots[k] - tots[k - 1]) / tots[k - 1]) * 100; out += T(x + w / 2, 542, `${ch >= 0 ? '+' : '−'}${Math.abs(ch).toFixed(1)}% in 5 years`, { size: 13.5, anchor: 'middle', fill: P.muted }); }
         });
-        out += T(500, s.notes ? 580 : 506, 'Note: the left pyramid uses a wider x-axis scale than the other two.', { size: 13, anchor: 'middle', italic: true, fill: P.muted });
-        return { w: 1000, h: s.notes ? 590 : 516, body: out };
+        let h = 560;
+        if (s.cohort) { out += `<rect x="${330}" y="${h + 2}" width="16" height="12" fill="${P.ex ? '#333' : P.COL.peachD}" stroke="${P.ink}" stroke-width="1"/>` + T(354, h + 13, `The group aged 0–4 in ${+s.year0}, followed as it ages`, { size: 14 }); h += 24; }
+        out += T(500, h + 14, `Randomly generated data (${TRENDS[d.kind].name.toLowerCase()} population). Each step ages every group by 5 years, removes deaths and adds births.`, { size: 13, anchor: 'middle', italic: true, fill: P.muted });
+        return { w: 1000, h: h + 26, body: out };
       }
       let out = pyramid(120, 30, 760, 470, s.rows, P, { ml: s.ml, fl: s.fl });
       out += T(500, 572, s.label, { size: 20, weight: 800, anchor: 'middle', head: true });
       out += T(40, 270, 'Age', { size: 15, weight: 700, rotate: -90, anchor: 'middle' });
       return { w: 1000, h: 585, body: out };
     },
-    csv(ctx) { const s = ctx.state; const rows = s.view === 'compare' ? preset('rapid').map((r, i) => [r.age, r.m, r.f, preset('slow')[i].m, preset('slow')[i].f, preset('decline')[i].m, preset('decline')[i].f]) : s.rows.map((r) => [r.age, r.m, r.f]); return ECO.csv([s.view === 'compare' ? ['Age group', 'Rapid: male %', 'Rapid: female %', 'Slow: male %', 'Slow: female %', 'Decline: male %', 'Decline: female %'] : ['Age group', s.ml + ' %', s.fl + ' %'], ...rows]); },
-  });
-
-  /* ======================= 7. Life history ======================= */
-  const RK = [
-    { t: 'Population density', r: 'Well below carrying capacity; little competition', k: 'Near carrying capacity (K); strong competition' },
-    { t: 'Typical environment', r: 'Disturbed or uncrowded habitats being recolonized', k: 'Crowded, stable habitats' },
-    { t: 'Selection favours', r: 'Traits that maximize r, the intrinsic rate of increase', k: 'Traits that are advantageous at high densities' },
-    { t: 'Offspring', r: 'Many, usually small', k: 'Few, often large and well provisioned' },
-    { t: 'Parental care', r: 'Little or none', k: 'Often extensive' },
-    { t: 'Survivorship curve', r: 'Often Type III', k: 'Often Type I' },
-    { t: 'Examples', r: 'Weeds in an abandoned field; dandelions', k: 'Mature trees in an old-growth forest; primates' },
-  ];
-  const SI = [
-    { t: 'Meaning', r: '“Big-bang” reproduction: reproduces once, then dies', k: 'Repeated reproduction over its lifetime' },
-    { t: 'Pattern', r: 'Grows and stores resources for years, then puts them all into one reproductive event', k: 'Produces offspring in several bouts; for example, a loggerhead turtle lays clutches for about 30 years' },
-    { t: 'Examples', r: 'Coho salmon; agave (“century plant”)', k: 'Loggerhead turtles, horses, many fish, sea urchins, maples and oaks' },
-  ];
-  const RK_SPEC = { cols: [{ key: 't', label: 'Trait', w: 220, bold: true }, { key: 'r', label: 'r-selection', w: 360 }, { key: 'k', label: 'K-selection', w: 360 }] };
-  const SI_SPEC = { cols: [{ key: 't', label: 'Feature', w: 220, bold: true }, { key: 'r', label: 'Semelparity', w: 360 }, { key: 'k', label: 'Iteroparity', w: 360 }], rowsKey: 'rows2' };
-  ECO.register({
-    tab: 'population', id: 'life-history', name: 'Life history',
-    intro: 'Comparison tables for r-selection and K-selection, and for semelparity and iteroparity. Edit any cell or turn a column into a worksheet.',
-    src: SRC('Concept 53.4 and Figures 53.12 to 53.14 (life history traits). r- and K-selection are two extremes in a range of real life histories'),
-    defaults: () => ({ _v: 1, title: 'r-selection and K-selection', view: 'rk', rows: RK.map((x) => Object.assign({}, x)), rows2: SI.map((x) => Object.assign({}, x)), blankCol: 'none', numbered: false, key: false }),
-    ui(el, ctx) {
-      const s = ctx.state, u = ECO.ui;
-      const a = u.section(el, 'Table');
-      u.seg(a, '', s.view, [['rk', 'r- vs K-selection'], ['si', 'Semelparity vs iteroparity']], (v) => { s.view = v; s.blankCol = 'none'; if (v === 'si' && s.title === 'r-selection and K-selection') s.title = 'Semelparity and iteroparity'; if (v === 'rk' && s.title === 'Semelparity and iteroparity') s.title = 'r-selection and K-selection'; ctx.rebuild(); });
-      ECO.tableControls(el, ctx, s.view === 'rk' ? RK_SPEC : SI_SPEC);
+    csv(ctx) {
+      const s = ctx.state;
+      if (s.view !== 'time') return ECO.csv([['Age group', s.ml + ' %', s.fl + ' %'], ...s.rows.map((r) => [r.age, r.m, r.f])]);
+      const d = project(s.seed, s.trend, s.snaps), yrs = d.snaps.map((_, k) => +s.year0 + 5 * k);
+      return ECO.csv([['Age group', ...yrs.flatMap((y) => [`${y} ${s.ml}`, `${y} ${s.fl}`])], ...AGES.map((a, i) => [a, ...d.snaps.flatMap((q) => [q.m[i], q.f[i]])]), ['Total', ...d.snaps.flatMap((q) => [q.m.reduce((x, y) => x + y, 0), q.f.reduce((x, y) => x + y, 0)])]]);
     },
-    draw(ctx) { const s = ctx.state; return ECO.tableSheet(ctx, Object.assign({ caption: s.view === 'rk' ? 'r- and K-selection are two extremes; most species have a mixture of these traits.' : 'Life history traits are trade-offs between conflicting demands for time, energy and nutrients.' }, s.view === 'rk' ? RK_SPEC : SI_SPEC)); },
-    csv(ctx) { return ECO.tableCsv(ctx, ctx.state.view === 'rk' ? RK_SPEC : SI_SPEC); },
   });
 })();
