@@ -64,7 +64,7 @@
     draw(ctx) {
       const s = ctx.state, P = ECO.pal();
       let out = '', y = 10;
-      if (s.nameLine) { out += T(30, y + 16, 'Name:', { size: 16, weight: 600 }) + ECO.blank(84, y + 18, 480) + T(600, y + 16, 'Date:', { size: 16, weight: 600 }) + ECO.blank(648, y + 18, 320); y += 46; }
+      if (s.nameLine) { const nw = ECO.measure('Name:', 16, 600) + 38, dw = ECO.measure('Date:', 16, 600) + 8; out += T(30, y + 16, 'Name:', { size: 16, weight: 600 }) + ECO.blank(nw, y + 18, 564 - nw) + T(600, y + 16, 'Date:', { size: 16, weight: 600 }) + ECO.blank(600 + dw, y + 18, 368 - dw); y += 46; }
       const b = ECO.textBlock(30, y + 16, 'For each scenario, name the interaction and write its effect on each species (the first-named species, then the second).', 940, { size: 16 }); out += b.svg; y += b.h + 14;
       if (s.symbols || s.bank) {
         const bh = (s.symbols ? 32 : 0) + (s.bank ? 32 : 0) + 14;
@@ -78,7 +78,8 @@
         const q = ECO.textBlock(64, y + 16, sc.q, 900, { size: 15.5 });
         out += T(30, y + 16, `${i + 1}.`, { size: 15.5, weight: 700 }) + q.svg;
         y += q.h + 10;
-        out += T(64, y + 18, 'Interaction:', { size: 14.5, fill: P.muted }) + ECO.blank(150, y + 20, 330) + T(510, y + 18, 'Effects:', { size: 14.5, fill: P.muted }) + ECO.blank(568, y + 20, 70) + T(646, y + 18, '/', { size: 16 }) + ECO.blank(660, y + 20, 70);
+        const iw = 64 + ECO.measure('Interaction:', 14.5) + 8, ew = 510 + ECO.measure('Effects:', 14.5) + 8;
+        out += T(64, y + 18, 'Interaction:', { size: 14.5, fill: P.muted }) + ECO.blank(iw, y + 20, 480 - iw) + T(510, y + 18, 'Effects:', { size: 14.5, fill: P.muted }) + ECO.blank(ew, y + 20, 70) + T(ew + 78, y + 18, '/', { size: 16 }) + ECO.blank(ew + 92, y + 20, 70);
         y += 42;
       });
       if (s.wsKey) {
@@ -168,13 +169,131 @@
     const [A, B] = R() < 0.5 ? [even(), uneven()] : [uneven(), even()];
     return A.map((a, i) => ({ sp: String.fromCharCode(65 + i), a, b: B[i] }));
   }
+
+  /* Diversity and the community: randomly generated data matched to the Cedar Creek biodiversity experiment (E120).
+     Productivity: Tilman et al. 2001, Science 294: 843–845 — 168 plots seeded with 1, 2, 4, 8 or 16 species (39, 35, 29, 30, 35 plots);
+     16-species plots had 2.7 times the biomass of the average monoculture and 22 % more than 8-species plots.
+     Stability: Tilman, Reich & Knops 2006, Nature 441: 629–632 — the most diverse plots were about 70 % more stable (mean ÷ SD)
+     than monocultures and had 180 % more biomass; individual species became less stable as diversity rose. */
+  const DIV_LEVELS = [1, 2, 4, 8, 16], DIV_PLOTS = [39, 35, 29, 30, 35];
+  const DIV_MEAN = [100, 140, 181, 221, 270]; // % of the average monoculture; 1, 8 and 16 from Tilman et al. 2001, 2 and 4 in between (sample)
+  const DIV_CV = [0.55, 0.4, 0.3, 0.24, 0.2]; // plot-to-plot spread: monocultures differ most because each is a different species (sample)
+  const gauss = (r) => { let u = 0, v = 0; while (!u) u = r(); while (!v) v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
+  const meanOf = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+  const sdOf = (a) => { const m = meanOf(a); return Math.sqrt(a.reduce((x, y) => x + (y - m) * (y - m), 0) / (a.length - 1)); };
+  function divPlots(seed) {
+    const r = ECO.rng(seed);
+    return DIV_LEVELS.map((lv, k) => {
+      const raw = Array.from({ length: DIV_PLOTS[k] }, () => Math.exp(DIV_CV[k] * gauss(r) - (DIV_CV[k] * DIV_CV[k]) / 2));
+      const target = DIV_MEAN[k] * (k === 0 ? 1 : 0.96 + r() * 0.08), m = meanOf(raw); // monoculture mean is the 100 % reference
+      return raw.map((x) => Math.round((x * target) / m));
+    });
+  }
+  // Year-to-year biomass of a monoculture and a 16-species mixture, plus the species inside the mixture
+  function divYears(seed, years) {
+    const r = ECO.rng(seed);
+    const std = (n) => { const z = Array.from({ length: n }, () => gauss(r)), m = meanOf(z), sd = sdOf(z) || 1; return z.map((x) => (x - m) / sd); };
+    const cv1 = 0.3 + r() * 0.1, ratio = 1.6 + r() * 0.2, cv16 = cv1 / ratio; // mixture about 70 % more stable (Tilman et al. 2006)
+    const mono = std(years).map((z) => Math.max(15, 100 * (1 + cv1 * z)));
+    const mixT = std(years).map((z) => Math.max(40, 280 * (1 + cv16 * z)));
+    // 16 species: each year's shares shift (compensation: when one species falls, others take its place)
+    const base = Array.from({ length: 16 }, () => Math.exp(1.1 * gauss(r))), bs = base.reduce((a, b) => a + b, 0);
+    const sp = Array.from({ length: 16 }, () => []);
+    for (let t = 0; t < years; t++) {
+      const w = base.map((b) => (b / bs) * Math.exp(0.55 * gauss(r))), ws = w.reduce((a, b) => a + b, 0);
+      w.forEach((x, i) => sp[i].push((mixT[t] * x) / ws));
+    }
+    const order = sp.map((a, i) => [meanOf(a), i]).sort((a, b) => b[0] - a[0]).map((x) => x[1]);
+    return { mono, mixT, sp, order };
+  }
+  const divTitles = { shannon: 'Which community is more diverse?', productivity: 'Plant diversity and productivity', stability: 'Plant diversity and stability' };
+  function divUI(el, ctx) {
+    const s = ctx.state, u = ECO.ui;
+    const a = u.section(el, 'Random data');
+    if (s.view === 'productivity') {
+      u.button(a, 'New random plots', () => { s.pseed = Math.floor(Math.random() * 1e9); ctx.redraw(); }, 'pri');
+      u.note(a, 'Like the Cedar Creek experiment in Campbell: 168 grassland plots planted with 1, 2, 4, 8 or 16 species. Each dot is one plot. The data are random, but the averages match Tilman et al. (2001): 16-species plots made about 2.7 times the biomass of the average single-species plot.');
+      const b = u.section(el, 'Show');
+      u.check(b, 'Average for each number of species', s.pmean, (v) => { s.pmean = v; ctx.redraw(); });
+      u.check(b, 'Table of averages', s.ptable, (v) => { s.ptable = v; ctx.redraw(); });
+    } else {
+      u.button(a, 'New random years', () => { s.sseed = Math.floor(Math.random() * 1e9); ctx.redraw(); }, 'pri');
+      u.range(a, 'Number of years', s.years, (v) => { s.years = v; ctx.redraw(); }, { min: 6, max: 14 });
+      u.note(a, 'One plot planted with a single species and one with 16 species, measured every year. The data are random, but they match Tilman et al. (2006): the 16-species plot is about 70% more stable (average ÷ standard deviation) and makes about 2.8 times as much biomass.');
+      const b = u.section(el, 'Show');
+      u.check(b, 'Populations of three species inside the 16-species plot', s.pops, (v) => { s.pops = v; ctx.redraw(); });
+      u.check(b, 'Table of stability', s.stable, (v) => { s.stable = v; ctx.redraw(); });
+      u.note(b, 'The whole 16-species community is steadier than a single species grown alone, yet each species inside it rises and falls more. When one species does badly, others take its place (Tilman 1996; Tilman et al. 2006).');
+    }
+  }
+  function divDraw(ctx) {
+    const s = ctx.state, P = ECO.pal();
+    let out = '', hgt;
+    if (s.view === 'productivity') {
+      const D = divPlots(s.pseed), means = D.map(meanOf), top = Math.max(...D.flat());
+      const ymax = ECO.niceMax(top * 1.05);
+      const ax = ECO.axes({ x: 100, y: 30, w: 520, h: 360, xmin: 0.5, xmax: 5.5, xticks: [1, 2, 3, 4, 5], xfmt: (v) => String(DIV_LEVELS[v - 1]), ymin: 0, ymax, xlabel: 'Number of plant species planted', ylabel: 'Biomass (% of the average 1-species plot)', ylabelOff: 62 });
+      out += ax.svg;
+      const r = ECO.rng(s.pseed + 7);
+      D.forEach((pl, k) => pl.forEach((v) => { out += `<circle cx="${(ax.sx(k + 1) + (r() - 0.5) * 44).toFixed(1)}" cy="${ax.sy(v).toFixed(1)}" r="4" fill="${P.ex ? '#fff' : P.COL.mint}" stroke="${P.ex ? '#111' : P.COL.mintD}" stroke-width="1.3" opacity="0.9"/>`; }));
+      if (s.pmean) {
+        out += `<path d="${ECO.pathOf(means.map((m, k) => [ax.sx(k + 1), ax.sy(m)]))}" fill="none" stroke="${P.ink}" stroke-width="2.5"/>`;
+        means.forEach((m, k) => { out += `<rect x="${ax.sx(k + 1) - 30}" y="${ax.sy(m) - 2.5}" width="60" height="5" rx="2" fill="${P.ink}"/>`; });
+        out += ECO.legend(ax.x + 10, ax.y + ax.h + 70, [{ label: 'One plot', swatch: P.ex ? '#fff' : P.COL.mint }, { label: 'Average', color: P.ink, i: 0 }]).svg;
+      }
+      if (s.ptable) {
+        const rows = DIV_LEVELS.map((lv, k) => [String(lv), String(D[k].length), `${fmt(means[k], 0)}%`, `${(means[k] / means[0]).toFixed(1)} ×`]);
+        const t = ECO.sheetTable(650, 30, [{ label: 'Species planted', w: 90, align: 'middle' }, { label: 'Plots', w: 60, align: 'middle' }, { label: 'Average biomass', w: 95, align: 'middle' }, { label: 'Times 1-species', w: 85, align: 'middle' }], rows, { size: 13.5, zebra: true });
+        out += t.svg;
+        out += ECO.textBlock(650, 30 + t.h + 26, 'More species, more biomass: the most diverse plots were the most productive.', 330, { size: 14.5, weight: 700 }).svg;
+      }
+      hgt = ax.y + ax.h + (s.pmean ? 90 : 64);
+      out += T(500, hgt + 6, 'Randomly generated plots; averages match the Cedar Creek experiment (Tilman et al. 2001).', { size: 13, anchor: 'middle', italic: true, fill: P.muted });
+      return { w: 1000, h: hgt + 20, body: out };
+    }
+    const Y = Math.max(6, Math.min(14, +s.years || 10)), d = divYears(s.sseed, Y);
+    const pops = s.pops ? d.order.slice(0, 3).map((i) => d.sp[i]) : [];
+    const ymax = ECO.niceMax(Math.max(...d.mixT, ...d.mono) * 1.08);
+    const ax = ECO.axes({ x: 100, y: 30, w: 840, h: s.pops ? 260 : 330, xmin: 0.5, xmax: Y + 0.5, xticks: Array.from({ length: Y }, (_, i) => i + 1), ymin: 0, ymax, xlabel: 'Year', ylabel: 'Biomass (% of 1-species average)', ylabelOff: 62 });
+    out += ax.svg;
+    const pts = (a, A) => a.map((v, t) => [A.sx(t + 1), A.sy(v)]);
+    out += ECO.series(pts(d.mixT, ax), 1) + pts(d.mixT, ax).map((p) => ECO.dot(p[0], p[1], 1)).join('');
+    out += ECO.series(pts(d.mono, ax), 0) + pts(d.mono, ax).map((p) => ECO.dot(p[0], p[1], 0)).join('');
+    out += ECO.legend(ax.x + 10, ax.y + ax.h + 66, [{ label: '16-species plot (whole community)', i: 1 }, { label: '1-species plot', i: 0 }]).svg;
+    hgt = ax.y + ax.h + 86;
+    const stab = (a) => meanOf(a) / sdOf(a);
+    if (s.pops) {
+      const pmax = ECO.niceMax(Math.max(...pops.flat()) * 1.1);
+      out += T(30, hgt + 14, 'Three of the 16 species inside the 16-species plot', { size: 16, weight: 800, head: true });
+      const bx = ECO.axes({ x: 100, y: hgt + 36, w: 840, h: 170, xmin: 0.5, xmax: Y + 0.5, xticks: Array.from({ length: Y }, (_, i) => i + 1), ymin: 0, ymax: pmax, yn: 4, xlabel: 'Year', ylabel: 'Biomass', ylabelOff: 62 });
+      out += bx.svg;
+      pops.forEach((a, k) => { out += ECO.series(pts(a, bx), k + 2, { w: 2.5 }) + pts(a, bx).map((p) => ECO.dot(p[0], p[1], k + 2, { r: 3.5 })).join(''); });
+      out += ECO.legend(bx.x + 10, bx.y + bx.h + 66, pops.map((_, k) => ({ label: `Species ${String.fromCharCode(65 + k)}`, i: k + 2 }))).svg;
+      hgt = bx.y + bx.h + 86;
+    }
+    if (s.stable) {
+      const rows = [['1-species plot', fmt(meanOf(d.mono), 0), fmt(sdOf(d.mono), 0), stab(d.mono).toFixed(1)], ['16-species plot (whole community)', fmt(meanOf(d.mixT), 0), fmt(sdOf(d.mixT), 0), stab(d.mixT).toFixed(1)]];
+      pops.forEach((a, k) => rows.push([`Species ${String.fromCharCode(65 + k)} inside the 16-species plot`, fmt(meanOf(a), 0), fmt(sdOf(a), 0), stab(a).toFixed(1)]));
+      const t = ECO.sheetTable(30, hgt + 4, [{ label: 'Plot or population', w: 380 }, { label: 'Average biomass', w: 170, align: 'middle' }, { label: 'Standard deviation', w: 170, align: 'middle' }, { label: 'Stability (average ÷ SD)', w: 220, align: 'middle' }], rows, { size: 14, zebra: true });
+      out += t.svg; hgt += t.h + 14;
+      const st16 = stab(d.mixT), st1 = stab(d.mono), lessThan = pops.filter((a) => stab(a) < st16).length;
+      const popLine = !pops.length ? '' : lessThan === pops.length ? ' Each species shown is less stable than the community as a whole.' : ` ${lessThan} of the ${pops.length} species shown ${lessThan === 1 ? 'is' : 'are'} less stable than the community as a whole.`;
+      const vb = ECO.textBlock(30, hgt + 14, `The 16-species community is ${fmt(Math.abs(st16 / st1 - 1) * 100, 0)}% ${st16 >= st1 ? 'more' : 'less'} stable than the 1-species plot.${popLine}`, 940, { size: 14.5, weight: 700 });
+      out += vb.svg; hgt += vb.h + 12;
+    }
+    out += T(500, hgt + 14, 'Randomly generated years; matched to the Cedar Creek experiment (Tilman et al. 2006). A higher stability value means steadier biomass.', { size: 13, anchor: 'middle', italic: true, fill: P.muted });
+    return { w: 1000, h: hgt + 28, body: out };
+  }
   ECO.register({
     tab: 'community', id: 'diversity', name: 'Species diversity',
-    intro: 'Compare two communities by species richness, relative abundance and the Shannon diversity index (H). The example is Campbell’s two forests.',
-    src: SRC('Concept 54.2 and Figure 54.12 (Which forest is more diverse?). H = −(p<sub>A</sub> ln p<sub>A</sub> + p<sub>B</sub> ln p<sub>B</sub> + …)'),
-    defaults: () => ({ _v: 1, title: 'Which community is more diverse?', names: ['Community 1', 'Community 2'], rows: [{ sp: 'A', a: 25, b: 80 }, { sp: 'B', a: 25, b: 5 }, { sp: 'C', a: 25, b: 5 }, { sp: 'D', a: 25, b: 10 }], work: 'b', simp: false, chart: 'bars' }),
+    intro: 'Compare two communities by species richness, relative abundance and the Shannon diversity index (H), or see how plant diversity affects productivity, stability and the populations inside a community.',
+    src: SRC('Concept 54.2, Figure 54.12 (Which forest is more diverse?; H = −(p<sub>A</sub> ln p<sub>A</sub> + p<sub>B</sub> ln p<sub>B</sub> + …)) and Figure 54.15 (Cedar Creek). Diversity effects: random data matched to Tilman et al. 2001, <i>Science</i> 294: 843–845 and Tilman, Reich and Knops 2006, <i>Nature</i> 441: 629–632; the 2- and 4-species averages and the plot-to-plot spread are sample values'),
+    defaults: () => ({ _v: 1, title: 'Which community is more diverse?', names: ['Community 1', 'Community 2'], rows: [{ sp: 'A', a: 25, b: 80 }, { sp: 'B', a: 25, b: 5 }, { sp: 'C', a: 25, b: 5 }, { sp: 'D', a: 25, b: 10 }], work: 'b', simp: false, chart: 'bars', view: 'shannon', pseed: 54015, pmean: true, ptable: true, sseed: 2006, years: 10, pops: true, stable: true }),
     ui(el, ctx) {
       const s = ctx.state, u = ECO.ui;
+      const vw = u.section(el, 'View');
+      u.select(vw, '', s.view, [['shannon', 'Measure diversity (Shannon index)'], ['productivity', 'Diversity and productivity'], ['stability', 'Diversity, stability and populations']], (v) => { if (s.title === divTitles[s.view]) s.title = divTitles[v]; s.view = v; ctx.rebuild(); });
+      if (s.view !== 'shannon') return divUI(el, ctx);
       const a = u.section(el, 'Counts of individuals');
       const r = u.row(a);
       u.text(r, 'First community', s.names[0], (v) => { s.names[0] = v; ctx.redraw(); });
@@ -189,6 +308,7 @@
     },
     draw(ctx) {
       const s = ctx.state, P = ECO.pal();
+      if (s.view && s.view !== 'shannon') return divDraw(ctx);
       const A = s.rows.map((r) => Math.max(0, +r.a || 0)), B = s.rows.map((r) => Math.max(0, +r.b || 0));
       const NA = A.reduce((x, y) => x + y, 0), NB = B.reduce((x, y) => x + y, 0);
       let out = '';
@@ -234,76 +354,222 @@
       }
       return { w: 1000, h: hgt, body: out };
     },
-    csv(ctx) { const s = ctx.state; const A = s.rows.map((r) => +r.a || 0), B = s.rows.map((r) => +r.b || 0), NA = A.reduce((x, y) => x + y, 0), NB = B.reduce((x, y) => x + y, 0); return ECO.csv([['Species', s.names[0] + ' count', s.names[0] + ' p', s.names[1] + ' count', s.names[1] + ' p'], ...s.rows.map((r, i) => [r.sp, A[i], NA ? (A[i] / NA).toFixed(4) : 0, B[i], NB ? (B[i] / NB).toFixed(4) : 0]), ['Shannon H', '', shannon(A).toFixed(3), '', shannon(B).toFixed(3)], ['Simpson 1-D', '', simpson(A).toFixed(3), '', simpson(B).toFixed(3)]]); },
+    csv(ctx) {
+      const s = ctx.state;
+      if (s.view === 'productivity') { const D = divPlots(s.pseed); return ECO.csv([['Species planted', 'Plot', 'Biomass (% of average 1-species plot)'], ...D.flatMap((pl, k) => pl.map((v, i) => [DIV_LEVELS[k], i + 1, v]))]); }
+      if (s.view === 'stability') { const d = divYears(s.sseed, Math.max(6, Math.min(14, +s.years || 10))); const pops = d.order.slice(0, 3); return ECO.csv([['Year', '1-species plot', '16-species plot', ...pops.map((_, k) => `Species ${String.fromCharCode(65 + k)} (in 16-species plot)`)], ...d.mono.map((v, t) => [t + 1, v.toFixed(1), d.mixT[t].toFixed(1), ...pops.map((i) => d.sp[i][t].toFixed(1))])]); }
+      return csvShannon(ctx);
+    },
   });
+  function csvShannon(ctx) { const s = ctx.state; const A = s.rows.map((r) => +r.a || 0), B = s.rows.map((r) => +r.b || 0), NA = A.reduce((x, y) => x + y, 0), NB = B.reduce((x, y) => x + y, 0); return ECO.csv([['Species', s.names[0] + ' count', s.names[0] + ' p', s.names[1] + ' count', s.names[1] + ' p'], ...s.rows.map((r, i) => [r.sp, A[i], NA ? (A[i] / NA).toFixed(4) : 0, B[i], NB ? (B[i] / NB).toFixed(4) : 0]), ['Shannon H', '', shannon(A).toFixed(3), '', shannon(B).toFixed(3)], ['Simpson 1-D', '', simpson(A).toFixed(3), '', simpson(B).toFixed(3)]]); }
 
-  /* ======================= 4. Resistance & resilience ======================= */
-  // Schematic response curve: function falls by `drop` % over 1.5 time units, then recovers;
-  // 95 % of the lost function is back exactly `rec` time units after the lowest point.
-  const FALL = 1.5, K95 = Math.pow(Math.log(20) / 1.2, 1 / 1.6);
-  const respAt = (c, dt) => (dt <= 0 ? 100 : dt < FALL ? 100 - (c.drop * dt) / FALL : 100 - c.drop * Math.exp(-1.2 * Math.pow((dt - FALL) / (Math.max(1, c.rec) / K95), 1.6)));
+
+  /* ======================= Biogeographic factors (Figures 54.29 and 54.30) ======================= */
+  // Energy: log10(richness) = a + b(1 − e^(−E/k)) traced from Campbell Figure 54.29 (adapted from Currie 1991): about 10 species at 0 mm/yr,
+  // 45 at 500, 100 at 1,000 and levelling off near 150 at 1,500–2,000 mm/yr. Scatter ±0.07 in log10, like the figure.
+  // Area: S = cA^z. MacArthur and Wilson (1963), the source of Figure 54.30, give z ≈ 0.4 for Indonesian land and freshwater birds;
+  // c ≈ 9 puts the line through Campbell's points (about 10 species on islands of ~5 mi², about 600 on islands of ~30,000 mi²).
+  const ET = { a: 1, b: 1.25, k: 650, sd: 0.07 };
+  function etData(seed, n) {
+    const r = ECO.rng(seed);
+    return Array.from({ length: n }, () => {
+      const E = r() < 0.7 ? 200 + r() * 1300 : 40 + r() * 1910;
+      const L = ET.a + ET.b * (1 - Math.exp(-E / ET.k)) + ET.sd * gauss(r);
+      return [Math.round(E), Math.max(3, Math.round(Math.pow(10, L)))];
+    });
+  }
+  // least-squares fit of log10 S = a + b(1 − e^(−E/k)), searching k
+  function etFit(pts) {
+    let best = null;
+    for (let k = 200; k <= 2000; k += 10) {
+      const X = pts.map(([E]) => 1 - Math.exp(-E / k)), Y = pts.map(([, S]) => Math.log10(S)), mx = meanOf(X), my = meanOf(Y);
+      let sxy = 0, sxx = 0; X.forEach((x, i) => { sxy += (x - mx) * (Y[i] - my); sxx += (x - mx) * (x - mx); });
+      const b = sxx ? sxy / sxx : 0, a = my - b * mx, sse = X.reduce((acc, x, i) => acc + Math.pow(Y[i] - a - b * x, 2), 0);
+      if (!best || sse < best.sse) best = { a, b, k, sse };
+    }
+    return best;
+  }
+  function areaData(seed, n, z) {
+    const r = ECO.rng(seed), c = 9 * Math.pow(10, 0.06 * gauss(r));
+    const logs = Array.from({ length: n }, (_, i) => 0.6 + ((i + r()) / n) * 4.2); // islands spread from ~4 to ~60,000 mi²
+    return logs.map((la) => { const A = Math.pow(10, la); return [A < 100 ? Math.round(A * 10) / 10 : Math.round(A), Math.max(1, Math.round(c * Math.pow(A, z) * Math.pow(10, 0.08 * gauss(r))))]; });
+  }
+  function areaFit(pts) {
+    const X = pts.map(([A]) => Math.log10(A)), Y = pts.map(([, S]) => Math.log10(S)), mx = meanOf(X), my = meanOf(Y);
+    let sxy = 0, sxx = 0, syy = 0; X.forEach((x, i) => { sxy += (x - mx) * (Y[i] - my); sxx += (x - mx) * (x - mx); syy += (Y[i] - my) * (Y[i] - my); });
+    const z = sxy / sxx, lc = my - z * mx;
+    return { z, c: Math.pow(10, lc), r2: (sxy * sxy) / (sxx * syy) };
+  }
+  const BIO_TITLES = { energy: 'Energy, water and species richness', area: 'Species richness and island area' };
   ECO.register({
-    tab: 'community', id: 'stability', name: 'Resistance and resilience',
-    intro: 'Compare how two communities respond to the same disturbance: how far their function drops (resistance) and how quickly they recover (resilience).',
-    src: SRC('Concept 54.2 (species diversity and community stability: higher-diversity communities withstand and recover from stresses such as drought better). Curves are schematic, with sample values. The terms resistance and resilience are not defined in Campbell; they are the standard ecological names for withstanding and recovering from a disturbance'),
-    defaults: () => ({ _v: 2, title: 'Resistance and resilience after a disturbance', a: { n: 'Higher-diversity community', drop: 25, rec: 20 }, b: { n: 'Lower-diversity community', drop: 60, rec: 55 }, t0: 20, unit: 'years', ylab: 'Community function (for example, biomass production)', terms: true, mark: 'b', table: true }),
+    tab: 'community', id: 'biogeography', name: 'Biogeographic factors',
+    intro: 'Make your own versions of Campbell’s two graphs of species richness: richness against evapotranspiration (energy and water), and the species–area curve for islands. The data are randomly generated but follow the published patterns.',
+    src: SRC('Concept 54.4, Figure 54.29 (vertebrate species richness in North America and evapotranspiration, adapted from Currie 1991, <i>American Naturalist</i> 137: 27–49) and Figure 54.30 (bird species on the Sunda Islands, adapted from MacArthur and Wilson 1963, <i>Evolution</i> 17: 373–387, who give z ≈ 0.4 for these birds). Points are randomly generated around those patterns; the line is fitted to the points shown'),
+    defaults: () => ({ _v: 1, title: BIO_TITLES.energy, view: 'energy', eseed: 5429, en: 250, efit: true, eylab: 'Vertebrate species richness (log scale)', aseed: 5430, an: 23, z: 0.4, afit: true, aeq: true, aylab: 'Number of bird species (log scale)', label: true }),
     ui(el, ctx) {
       const s = ctx.state, u = ECO.ui;
-      [['a', 'First community'], ['b', 'Second community']].forEach(([k, lab]) => {
-        const c = u.section(el, lab);
-        u.text(c, 'Name', s[k].n, (x) => { s[k].n = x; ctx.redraw(); });
-        u.range(c, 'Drop in function (smaller drop = more resistant)', s[k].drop, (x) => { s[k].drop = x; ctx.redraw(); }, { min: 0, max: 90, show: (x) => x + '%' });
-        u.range(c, 'Time to recover 95% (shorter = more resilient)', s[k].rec, (x) => { s[k].rec = x; ctx.redraw(); }, { min: 5, max: 70, show: (x) => `${x} ${s.unit}` });
-      });
-      const g = u.section(el, 'Graph');
-      u.range(g, 'Time of the disturbance', s.t0, (x) => { s.t0 = x; ctx.redraw(); }, { min: 5, max: 25, show: (x) => `${x} ${s.unit}` });
-      const r = u.row(g);
-      u.text(r, 'Time unit', s.unit, (x) => { s.unit = x; ctx.rebuild(); });
-      u.text(g, 'Label for the y-axis', s.ylab, (x) => { s.ylab = x; ctx.redraw(); });
-      const t = u.section(el, 'Show');
-      u.check(t, 'Mark resistance and resilience on the graph', s.terms, (x) => { s.terms = x; ctx.redraw(); });
-      if (s.terms) u.seg(t, 'Mark them for', s.mark, [['a', 'First community'], ['b', 'Second community'], ['both', 'Both']], (x) => { s.mark = x; ctx.redraw(); });
-      u.check(t, 'Table comparing the two communities', s.table, (x) => { s.table = x; ctx.redraw(); });
-      u.note(t, 'Campbell: higher-diversity communities are generally more productive, better able to withstand and recover from stresses such as drought, and show less year-to-year variation.');
+      const v = u.section(el, 'Graph');
+      u.seg(v, '', s.view, [['energy', 'Energy and water (Fig. 54.29)'], ['area', 'Island area (Fig. 54.30)']], (x) => { if (s.title === BIO_TITLES[s.view]) s.title = BIO_TITLES[x]; s.view = x; ctx.rebuild(); });
+      const d = u.section(el, 'Random data');
+      if (s.view === 'energy') {
+        u.button(d, 'New random data', () => { s.eseed = Math.floor(Math.random() * 1e9); ctx.redraw(); }, 'pri');
+        u.range(d, 'Number of places sampled', s.en, (x) => { s.en = x; ctx.redraw(); }, { min: 50, max: 400, step: 10 });
+        u.text(d, 'Label for the y-axis', s.eylab, (x) => { s.eylab = x; ctx.redraw(); });
+        u.note(d, 'Each dot is one area of North America. Richness rises steeply with evapotranspiration (warmth plus water) and then levels off, as in Campbell’s figure (Currie 1991).');
+        const sh = u.section(el, 'Show');
+        u.check(sh, 'Trend line fitted to the dots', s.efit, (x) => { s.efit = x; ctx.redraw(); });
+      } else {
+        u.button(d, 'New random islands', () => { s.aseed = Math.floor(Math.random() * 1e9); ctx.redraw(); }, 'pri');
+        u.range(d, 'Number of islands', s.an, (x) => { s.an = x; ctx.redraw(); }, { min: 8, max: 40 });
+        u.range(d, 'Steepness of the curve (z)', s.z, (x) => { s.z = x; ctx.redraw(); }, { min: 0.15, max: 0.5, step: 0.01, show: (x) => (+x).toFixed(2) });
+        u.text(d, 'Label for the y-axis', s.aylab, (x) => { s.aylab = x; ctx.redraw(); });
+        u.note(d, 'S = cA<sup>z</sup>: S is the number of species and A is the island’s area. MacArthur and Wilson (1963) found z ≈ 0.4 for the birds of Indonesia (the islands in Campbell’s figure). Different groups and places give different z values, which is why species–area curves differ in steepness.');
+        const sh = u.section(el, 'Show');
+        u.check(sh, 'Best-fit line', s.afit, (x) => { s.afit = x; ctx.redraw(); });
+        u.check(sh, 'Equation of the line', s.aeq, (x) => { s.aeq = x; ctx.redraw(); });
+      }
+      u.check(el.lastChild, 'Note that the data are randomly generated', s.label, (x) => { s.label = x; ctx.redraw(); });
     },
     draw(ctx) {
       const s = ctx.state, P = ECO.pal();
       let out = '';
-      const t0 = Math.max(1, +s.t0 || 20), tEnd = Math.max(100, t0 + FALL + Math.max(+s.a.rec, +s.b.rec) + 10);
-      const tick = tEnd <= 100 ? 10 : 20, xmax = Math.ceil(tEnd / tick) * tick;
-      const ax = ECO.axes({ x: 100, y: 34, w: 840, h: 340, xmin: 0, xmax, ymin: 0, ymax: 110, ystep: 20, yfmt: (v) => (v <= 100 ? v + '%' : ''), xlabel: `Time (${s.unit})`, ylabel: s.ylab, ylabelOff: 64, grid: false });
+      const dotFill = P.ex ? '#111' : P.COL.ink;
+      if (s.view === 'energy') {
+        const pts = etData(s.eseed, Math.max(10, +s.en || 250));
+        const ax = ECO.axes({ x: 110, y: 30, w: 820, h: 400, xmin: 0, xmax: 2000, xstep: 500, ymin: 5, ymax: 300, ylog: true, yticks: [10, 50, 100, 200], xlabel: 'Evapotranspiration index (mm/yr)', ylabel: s.eylab, ylabelOff: 64 });
+        out += ax.svg;
+        pts.forEach(([E, S]) => { out += `<circle cx="${ax.sx(E).toFixed(1)}" cy="${ax.sy(S).toFixed(1)}" r="3.6" fill="${dotFill}" opacity="0.8"/>`; });
+        if (s.efit) { const f = etFit(pts), line = []; for (let E = 0; E <= 2000; E += 20) line.push([ax.sx(E), ax.sy(Math.pow(10, f.a + f.b * (1 - Math.exp(-E / f.k))))]); out += ECO.series(line, 2, { color: P.ex ? '#111' : P.COL.roseD, w: 3.5 }); }
+        let h = ax.y + ax.h + 62;
+        if (s.label) { out += T(520, h + 4, 'Randomly generated data following the pattern in Campbell Figure 54.29 (Currie 1991).', { size: 13, anchor: 'middle', italic: true, fill: P.muted }); h += 18; }
+        return { w: 1000, h: h + 6, body: out };
+      }
+      const pts = areaData(s.aseed, Math.max(3, +s.an || 23), +s.z || 0.4), f = areaFit(pts);
+      const ax = ECO.axes({ x: 110, y: 30, w: 820, h: 400, xmin: 1, xmax: 100000, xlog: true, xfmt: (v) => fmt(v, 0), ymin: 1, ymax: 1000, ylog: true, xlabel: 'Area of island (square miles, log scale)', ylabel: s.aylab, ylabelOff: 64 });
+      out += ax.svg;
+      if (s.afit && f.z > 0) { // the fitted line, clipped to the plotting area (1–100,000 mi², 1–1,000 species)
+        const A0 = Math.max(1, Math.pow(1 / f.c, 1 / f.z)), A1 = Math.min(1e5, Math.pow(1000 / f.c, 1 / f.z));
+        if (A1 > A0) out += ECO.line(ax.sx(A0), ax.sy(f.c * Math.pow(A0, f.z)), ax.sx(A1), ax.sy(f.c * Math.pow(A1, f.z)), { color: P.ex ? '#111' : P.COL.peachD, w: 3.5 });
+      }
+      pts.forEach(([A, S]) => { out += `<circle cx="${ax.sx(A).toFixed(1)}" cy="${ax.sy(S).toFixed(1)}" r="5" fill="${dotFill}" stroke="#fff" stroke-width="1"/>`; });
+      if (s.aeq) {
+        out += `<rect x="${ax.x + 20}" y="${ax.y + 10}" width="250" height="60" rx="10" fill="#fff" stroke="${P.ink}" stroke-width="1.5"/>`;
+        out += T(ax.x + 36, ax.y + 36, `S = ${f.c.toFixed(1)}A^${f.z.toFixed(2)}`.replace(/\^([\d.]+)/, ''), { size: 16, weight: 700 });
+        out += `<text x="${ax.x + 36 + ECO.measure('S = ' + f.c.toFixed(1) + 'A', 16, 700)}" y="${ax.y + 28}" font-size="${11.5 * (ECO.textScale || 1)}" font-weight="700" fill="${P.text}">${f.z.toFixed(2)}</text>`;
+        out += T(ax.x + 36, ax.y + 58, `slope (z) = ${f.z.toFixed(2)} · r² = ${f.r2.toFixed(2)}`, { size: 14, fill: P.muted });
+      }
+      let h = ax.y + ax.h + 62;
+      if (s.label) { out += T(520, h + 4, 'Randomly generated islands following the pattern in Campbell Figure 54.30 (MacArthur and Wilson 1963).', { size: 13, anchor: 'middle', italic: true, fill: P.muted }); h += 18; }
+      return { w: 1000, h: h + 6, body: out };
+    },
+    csv(ctx) {
+      const s = ctx.state;
+      if (s.view === 'energy') return ECO.csv([['Evapotranspiration index (mm/yr)', 'Species richness'], ...etData(s.eseed, Math.max(10, +s.en || 250))]);
+      const pts = areaData(s.aseed, Math.max(3, +s.an || 23), +s.z || 0.4);
+      return ECO.csv([['Island', 'Area (square miles)', 'Number of species'], ...pts.map(([A, S], i) => [i + 1, A, S])]);
+    },
+  });
+
+  /* ======================= 4. Resistance & resilience ======================= */
+  // Response curve: function falls by `drop` % over FALL years (one growing season), then recovers;
+  // 95 % of the lost function is back exactly `rec` years after the lowest point.
+  const FALL = 0.5, K95 = Math.pow(Math.log(20) / 1.2, 1 / 1.6);
+  const respAt = (c, dt) => (dt <= 0 ? 100 : dt < FALL ? 100 - (c.drop * dt) / FALL : 100 - c.drop * Math.exp(-1.2 * Math.pow((dt - FALL) / (Math.max(0.25, c.rec) / K95), 1.6)));
+  // Research presets. Drops: Isbell et al. 2015 (46 grassland experiments): low-diversity communities changed by about 50 % during
+  // climate events, high-diversity ones by about 25 %. Recovery: Tilman & Downing 1994 and Campbell (diverse communities recover more fully);
+  // Isbell et al. 2015 (productivity had usually recovered within a year whatever the diversity).
+  const RR_PRESETS = {
+    campbell: { name: 'Campbell; Tilman and Downing (1994)', a: { drop: 25, rec: 1 }, b: { drop: 50, rec: 3 }, note: 'The higher-diversity community changes less and also recovers sooner. Drops of 25% and 50% are the average changes Isbell et al. (2015) found in high- and low-diversity grassland plots; the recovery times are sample values.' },
+    isbell: { name: 'Isbell et al. (2015)', a: { drop: 25, rec: 1 }, b: { drop: 50, rec: 1 }, note: 'Across 46 grassland experiments, high-diversity plots changed by about 25% and low-diversity plots by about 50% during a climate event, but both had usually recovered within a year: diversity raised resistance, not resilience.' },
+  };
+  const dur = (v, unit) => `${fmt(v, 1)} ${+v === 1 && /s$/.test(unit) ? unit.slice(0, -1) : unit}`; // 1 year, 2 years
+  const rrMatch = (s) => Object.keys(RR_PRESETS).find((k) => { const q = RR_PRESETS[k]; return +s.a.drop === q.a.drop && +s.a.rec === q.a.rec && +s.b.drop === q.b.drop && +s.b.rec === q.b.rec; }) || 'custom';
+  ECO.register({
+    tab: 'community', id: 'stability', name: 'Resistance and resilience',
+    intro: 'Show how a community responds to a disturbance such as a drought: how far its productivity drops (resistance) and how quickly it recovers (resilience). Draw one community or compare two.',
+    src: SRC('Concept 54.2 (higher-diversity communities are better able to withstand and recover from stresses such as drought). The 25% and 50% drops match Isbell et al. 2015, <i>Nature</i> 526: 574–577 (46 grassland experiments); Tilman and Downing 1994, <i>Nature</i> 367: 363–365 found diverse plots also recovered more fully, while Isbell et al. found recovery within about a year at any diversity. Recovery times are sample values. The terms resistance and resilience are not defined in Campbell'),
+    defaults: () => ({ _v: 3, title: 'Resistance and resilience after a drought', lines: 'two', one: 'a', a: { n: 'Higher-diversity community', drop: 25, rec: 1 }, b: { n: 'Lower-diversity community', drop: 50, rec: 3 }, t0: 2, unit: 'years', dist: 'Drought', ylab: 'Productivity (% of normal)', terms: true, mark: 'b', table: true, basisLine: false }),
+    ui(el, ctx) {
+      const s = ctx.state, u = ECO.ui;
+      const v = u.section(el, 'Lines');
+      u.seg(v, 'Number of lines', s.lines, [['one', 'One line'], ['two', 'Two lines (compare)']], (x) => { s.lines = x; ctx.rebuild(); });
+      if (s.lines === 'one') u.seg(v, 'Community to show', s.one, [['a', s.a.n], ['b', s.b.n]], (x) => { s.one = x; ctx.rebuild(); });
+      if (s.lines === 'two') {
+        const pr = u.section(el, 'Based on research');
+        const cur = rrMatch(s);
+        u.select(pr, 'Values from', cur, [...Object.entries(RR_PRESETS).map(([k, q]) => [k, q.name]), ['custom', 'My own values']], (x) => { if (RR_PRESETS[x]) { Object.assign(s.a, RR_PRESETS[x].a); Object.assign(s.b, RR_PRESETS[x].b); } ctx.rebuild(); });
+        u.note(pr, cur === 'custom' ? 'You have changed the values, so they no longer match a study.' : RR_PRESETS[cur].note);
+      }
+      const keys = s.lines === 'one' ? [[s.one, 'Community']] : [['a', 'First community'], ['b', 'Second community']];
+      keys.forEach(([k, lab]) => {
+        const c = u.section(el, lab);
+        u.text(c, 'Name', s[k].n, (x) => { s[k].n = x; ctx.redraw(); });
+        u.range(c, 'Drop in productivity (smaller drop = more resistant)', s[k].drop, (x) => { s[k].drop = x; ctx.redraw(); }, { min: 0, max: 90, show: (x) => x + '%' });
+        u.range(c, 'Time to recover 95% of the loss (shorter = more resilient)', s[k].rec, (x) => { s[k].rec = x; ctx.redraw(); }, { min: 0.5, max: 10, step: 0.5, show: (x) => dur(x, s.unit) });
+      });
+      const g = u.section(el, 'Graph');
+      const r = u.row(g);
+      u.text(r, 'Disturbance', s.dist, (x) => { s.dist = x; ctx.redraw(); });
+      u.text(r, 'Time unit', s.unit, (x) => { s.unit = x; ctx.rebuild(); });
+      u.range(g, 'Time of the disturbance', s.t0, (x) => { s.t0 = x; ctx.redraw(); }, { min: 1, max: 5, show: (x) => dur(x, s.unit) });
+      u.text(g, 'Label for the y-axis', s.ylab, (x) => { s.ylab = x; ctx.redraw(); });
+      const t = u.section(el, 'Show');
+      u.check(t, 'Mark resistance and resilience on the graph', s.terms, (x) => { s.terms = x; ctx.rebuild(); });
+      if (s.terms && s.lines === 'two') u.seg(t, 'Mark them for', s.mark, [['a', 'First community'], ['b', 'Second community'], ['both', 'Both']], (x) => { s.mark = x; ctx.redraw(); });
+      u.check(t, s.lines === 'two' ? 'Table comparing the two communities' : 'Table of the values', s.table, (x) => { s.table = x; ctx.redraw(); });
+      u.check(t, 'Research note under the graph', s.basisLine, (x) => { s.basisLine = x; ctx.redraw(); });
+    },
+    draw(ctx) {
+      const s = ctx.state, P = ECO.pal();
+      const show = s.lines === 'one' ? [[s[s.one], s.one === 'a' ? 0 : 1]] : [[s.a, 0], [s.b, 1]];
+      let out = '';
+      const t0 = Math.max(0.5, +s.t0 || 2), xmax = Math.ceil(t0 + FALL + Math.max(...show.map(([c]) => +c.rec)) + 1.5);
+      const ax = ECO.axes({ x: 100, y: 34, w: 840, h: 340, xmin: 0, xmax, xstep: xmax > 12 ? 2 : 1, ymin: 0, ymax: 110, ystep: 20, yfmt: (v) => (v <= 100 ? v + '%' : ''), xlabel: `Time (${s.unit})`, ylabel: s.ylab, ylabelOff: 64, grid: false });
       out += ax.svg;
       out += ECO.line(ax.sx(0), ax.sy(100), ax.sx(xmax), ax.sy(100), { color: P.grid, w: 1.5, dash: '6 5' });
-      const curve = (c) => { const pts = []; for (let t = 0; t <= xmax + 1e-9; t += 0.25) pts.push([ax.sx(t), ax.sy(respAt(c, t - t0))]); return pts; };
-      [s.a, s.b].forEach((c, i) => { out += ECO.series(curve(c), i); });
-      out += ECO.arrow(ax.sx(t0), ax.y - 8, ax.sx(t0), ax.y + 22, { w: 2.5 }) + T(ax.sx(t0), ax.y - 14, 'Disturbance', { size: 15, weight: 700, anchor: 'middle' });
+      const curve = (c) => { const pts = []; for (let t = 0; t <= xmax + 1e-9; t += 0.02) pts.push([ax.sx(t), ax.sy(respAt(c, t - t0))]); return pts; };
+      show.forEach(([c, i]) => { out += ECO.series(curve(c), i); });
+      out += ECO.arrow(ax.sx(t0), ax.y - 8, ax.sx(t0), ax.y + 22, { w: 2.5 }) + T(ax.sx(t0), ax.y - 14, s.dist, { size: 15, weight: 700, anchor: 'middle' });
       if (s.terms) {
-        const which = s.mark === 'both' ? [[s.a, 0], [s.b, 1]] : [[s.mark === 'a' ? s.a : s.b, s.mark === 'a' ? 0 : 1]];
+        const which = s.lines === 'one' ? show : s.mark === 'both' ? show : show.filter(([, i]) => (s.mark === 'a' ? i === 0 : i === 1));
         which.forEach(([c, i], k) => {
           const col = which.length > 1 ? P.series[i] : P.ink, yb = ax.sy(100 - c.drop), xl = ax.sx(t0) - 16 - k * 16;
           if (c.drop > 3) {
             out += `<path d="M${xl},${ax.sy(100)} V${yb}" stroke="${col}" stroke-width="2" fill="none" marker-start="url(#${ECO.marker(col)})" marker-end="url(#${ECO.marker(col)})"/>`;
-            if (k === which.length - 1) { const big = which.length > 1 ? Math.max(+s.a.drop, +s.b.drop) : +c.drop; out += T(xl - 10, (ax.sy(100) + ax.sy(100 - big)) / 2 + 5, 'Resistance', { size: 14.5, weight: 700, anchor: 'end', halo: '#fff' }); }
+            if (k === which.length - 1) { const big = Math.max(...which.map(([q]) => +q.drop)); out += T(xl - 10, (ax.sy(100) + ax.sy(100 - big)) / 2 + 5, 'Resistance', { size: 14.5, weight: 700, anchor: 'end', halo: '#fff' }); }
           }
           const x1 = ax.sx(t0 + FALL), x2 = ax.sx(t0 + FALL + +c.rec), yr = yb + 22 + k * 30;
           out += ECO.line(x1, yb, x1, yr + 6, { color: col, w: 1.2, dash: '3 3' }) + ECO.line(x2, ax.sy(respAt(c, FALL + +c.rec)), x2, yr + 6, { color: col, w: 1.2, dash: '3 3' });
           out += `<path d="M${x1},${yr} H${x2}" stroke="${col}" stroke-width="2" fill="none" marker-start="url(#${ECO.marker(col)})" marker-end="url(#${ECO.marker(col)})"/>`;
-          out += T((x1 + x2) / 2, yr + 20, `Resilience: ${fmt(+c.rec, 1)} ${s.unit} to recover`, { size: 14, weight: 700, anchor: 'middle', halo: '#fff', fill: which.length > 1 ? P.series[i] : P.text });
+          const lab = `Resilience: ${dur(+c.rec, s.unit)} to recover`, lw = ECO.measure(lab, 14, 700), mid = Math.max(ax.x + lw / 2 + 4, Math.min((x1 + x2) / 2, ax.x + ax.w - lw / 2));
+          out += T(Math.max(mid, x1 + lw / 2 - 30), yr + 20, lab, { size: 14, weight: 700, anchor: 'middle', halo: '#fff', fill: which.length > 1 ? P.series[i] : P.text });
         });
       }
-      out += ECO.legend(ax.x + 10, ax.y + ax.h + 66, [{ label: s.a.n, i: 0 }, { label: s.b.n, i: 1 }]).svg;
+      out += ECO.legend(ax.x + 10, ax.y + ax.h + 66, show.map(([c, i]) => ({ label: c.n, i }))).svg;
       let hgt = ax.y + ax.h + 84;
       if (s.table) {
         const res = (x, y) => (x === y ? 'Equal' : x < y ? 'More' : 'Less');
-        const rows = [[s.a.n, s.a.drop + '%', `${fmt(+s.a.rec, 1)} ${s.unit}`, res(+s.a.drop, +s.b.drop), res(+s.a.rec, +s.b.rec)], [s.b.n, s.b.drop + '%', `${fmt(+s.b.rec, 1)} ${s.unit}`, res(+s.b.drop, +s.a.drop), res(+s.b.rec, +s.a.rec)]];
-        const tb = ECO.sheetTable(30, hgt + 6, [{ label: 'Community', w: 260 }, { label: 'Drop in function', w: 160, align: 'middle' }, { label: 'Time to recover 95%', w: 190, align: 'middle' }, { label: 'Resistance', w: 165, align: 'middle' }, { label: 'Resilience', w: 165, align: 'middle' }], rows, { size: 14, zebra: true });
+        let tb;
+        if (show.length === 2) {
+          const rows = [[s.a.n, s.a.drop + '%', dur(+s.a.rec, s.unit), res(+s.a.drop, +s.b.drop), res(+s.a.rec, +s.b.rec)], [s.b.n, s.b.drop + '%', dur(+s.b.rec, s.unit), res(+s.b.drop, +s.a.drop), res(+s.b.rec, +s.a.rec)]];
+          tb = ECO.sheetTable(30, hgt + 6, [{ label: 'Community', w: 260 }, { label: 'Drop in productivity', w: 170, align: 'middle' }, { label: 'Time to recover 95%', w: 180, align: 'middle' }, { label: 'Resistance', w: 165, align: 'middle' }, { label: 'Resilience', w: 165, align: 'middle' }], rows, { size: 14, zebra: true });
+        } else {
+          const c = show[0][0];
+          tb = ECO.sheetTable(30, hgt + 6, [{ label: 'Community', w: 420 }, { label: 'Drop in productivity (resistance)', w: 260, align: 'middle' }, { label: 'Time to recover 95% (resilience)', w: 260, align: 'middle' }], [[c.n, c.drop + '%', dur(+c.rec, s.unit)]], { size: 14, zebra: true });
+        }
         out += tb.svg; hgt += tb.h + 16;
       }
-      out += ECO.textBlock(30, hgt + 14, 'Resistance: how little a community changes when it is disturbed (a smaller drop means more resistant). Resilience: how quickly it returns to its earlier state (a shorter recovery means more resilient).', 940, { size: 14, fill: P.muted }).svg;
-      hgt += 54;
+      const tb2 = ECO.textBlock(30, hgt + 14, 'Resistance: how little a community changes when it is disturbed (a smaller drop means more resistant). Resilience: how quickly it returns to its earlier state (a shorter recovery means more resilient).', 940, { size: 14, fill: P.muted });
+      out += tb2.svg; hgt += tb2.h + 22;
+      if (s.basisLine) {
+        const k = s.lines === 'two' ? rrMatch(s) : 'one';
+        const txt = k === 'campbell' ? 'Drops follow Isbell et al. (2015); faster recovery of the diverse community follows Campbell and Tilman and Downing (1994). Recovery times are sample values.' : k === 'isbell' ? 'Values follow Isbell et al. (2015): diversity increased resistance, but productivity usually recovered within a year at any diversity.' : 'Sample values.';
+        const tb3 = ECO.textBlock(30, hgt + 8, txt, 940, { size: 13, italic: true, fill: P.muted });
+        out += tb3.svg; hgt += tb3.h + 12;
+      }
       return { w: 1000, h: hgt, body: out };
     },
-    csv(ctx) { const s = ctx.state; return ECO.csv([['Community', 'Drop in function (%)', `Time to recover 95% (${s.unit})`], [s.a.n, s.a.drop, s.a.rec], [s.b.n, s.b.drop, s.b.rec]]); },
+    csv(ctx) { const s = ctx.state, rows = s.lines === 'one' ? [s[s.one]] : [s.a, s.b]; return ECO.csv([['Community', 'Drop in productivity (%)', `Time to recover 95% (${s.unit})`], ...rows.map((c) => [c.n, c.drop, c.rec])]); },
   });
 
   /* ======================= 5. Trophic structure ======================= */
@@ -323,7 +589,7 @@
       top: { name: 'Top-down control (Figure 54.22)', make: () => make('Top-down control', chain5(GEN), links(GEN), { control: 'down' }) },
       lake: { name: 'Top-down control: Lake Vesijärvi', make: () => make('Top-down control in Lake Vesijärvi', chain5(LAKE), links(LAKE), { control: 'down' }) },
       keystone: { name: 'Keystone species: the sea star Pisaster', make: () => make('A keystone species: the sea star Pisaster', [['Pisaster (sea star)', 6, 400, 100], ['Mussels (Mytilus)', 2, 400, 310], ['Phytoplankton', 1, 400, 510], ['Other invertebrates', 2, 800, 310], ['Algae on the rocks', 1, 800, 510]], [['Phytoplankton', 'Mussels (Mytilus)', 'food'], ['Mussels (Mytilus)', 'Pisaster (sea star)', 'food: the sea star limits the mussels'], ['Mussels (Mytilus)', 'Other invertebrates', 'compete for space', 0, true], ['Mussels (Mytilus)', 'Algae on the rocks', 'compete for space', 0, true]], { control: 'none' }) },
-      engineer: { name: 'Ecosystem engineer: the beaver', make: () => make('An ecosystem engineer: the beaver', [['Trees', 1, 300, 500], ['Beaver', 7, 300, 300], ['Dam and pond (flooded wetland)', 0, 690, 300], ['Fish', 3, 520, 90], ['Frogs', 3, 700, 90], ['Water birds', 3, 880, 90]], [['Trees', 'Beaver', 'food and building material'], ['Beaver', 'Dam and pond (flooded wetland)', 'fells trees, builds dams'], ['Dam and pond (flooded wetland)', 'Fish', 'new habitat'], ['Dam and pond (flooded wetland)', 'Frogs', 'new habitat'], ['Dam and pond (flooded wetland)', 'Water birds', 'new habitat'], ['Dam and pond (flooded wetland)', 'Trees', 'floods and kills trees', -60]], { control: 'none' }) },
+      engineer: { name: 'Ecosystem engineer: the beaver', make: () => make('An ecosystem engineer: the beaver', [['Trees', 1, 230, 500], ['Beaver', 7, 230, 300], ['Dam and pond (flooded wetland)', 0, 720, 300], ['Fish', 3, 520, 90], ['Frogs', 3, 700, 90], ['Water birds', 3, 880, 90]], [['Trees', 'Beaver', 'food and building material'], ['Beaver', 'Dam and pond (flooded wetland)', 'fells trees, builds dams'], ['Dam and pond (flooded wetland)', 'Fish', 'new habitat'], ['Dam and pond (flooded wetland)', 'Frogs', 'new habitat'], ['Dam and pond (flooded wetland)', 'Water birds', 'new habitat'], ['Dam and pond (flooded wetland)', 'Trees', 'floods and kills trees', -60]], { control: 'none' }) },
       blank: { name: 'Blank sheet', make: () => make('Trophic structure', [], [], { control: 'none' }) },
     }),
     extraDraw(s, P) {
@@ -331,7 +597,9 @@
       const up = s.control === 'up', x = 70, y1 = up ? 540 : 30, y2 = up ? 30 : 540;
       let o = ECO.blockArrow(x, y1, x, y2, 46, { fill: P.ex ? '#e6e6e6' : '#d9dce8' });
       o += ECO.text(x + 1, 285, up ? 'BOTTOM-UP CONTROL' : 'TOP-DOWN CONTROL', { size: 15, weight: 800, anchor: 'middle', rotate: -90, fill: P.ink });
-      o += ECO.textBlock(112, up ? 40 : 520, up ? 'Nutrient supply or the availability of food at lower levels limits the abundance of organisms at higher levels.' : 'The abundance of organisms at higher levels controls the abundance of organisms at lower levels.', 230, { size: 13, fill: P.muted }).svg;
+      const msg = up ? 'Nutrient supply or the availability of food at lower levels limits the abundance of organisms at higher levels.' : 'The abundance of organisms at higher levels controls the abundance of organisms at lower levels.';
+      const h = ECO.textBlock(112, 0, msg, 230, { size: 13 }).h; // top-down: the note ends level with the arrowhead, above the legend
+      o += ECO.textBlock(112, up ? 40 : 552 - h + 13 * ECO.textScale, msg, 230, { size: 13, fill: P.muted }).svg;
       return o;
     },
     extraUI(el, ctx, edit) {

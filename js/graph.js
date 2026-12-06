@@ -28,7 +28,7 @@
     const blankOn = (s, k) => s.blanks === k || s.blanks === 'both';
     const letters = (s) => { const m = {}; [...s.nodes].sort((a, b) => a.y - b.y || a.x - b.x).forEach((n, i) => (m[n.id] = i < 26 ? String.fromCharCode(65 + i) : 'A' + String.fromCharCode(39 + i))); return m; };
     const numbers = (s) => { const m = {}; let i = 1; s.edges.filter((e) => e.label).forEach((e) => (m[e.id] = i++)); return m; };
-    const boxOf = (s, n, L) => { const t = blankOn(s, 'nodes') ? L[n.id] : n.label; return { t, w: blankOn(s, 'nodes') ? 48 : Math.max(84, ECO.measure(t, 15, 600) + 30), h: 40 }; };
+    const boxOf = (s, n, L) => { const t = blankOn(s, 'nodes') ? L[n.id] : n.label; return { t, w: blankOn(s, 'nodes') ? 48 * ECO.textScale : Math.max(84, ECO.measure(t, 15, 600) + 30), h: 40 * Math.max(1, ECO.textScale * 0.92) }; };
     function clip(n, b, tx, ty, gap) { const dx = tx - n.x, dy = ty - n.y; if (!dx && !dy) return [n.x, n.y]; const k = Math.min((b.w / 2 + gap) / Math.abs(dx || 1e-9), (b.h / 2 + gap) / Math.abs(dy || 1e-9)); return [n.x + dx * k, n.y + dy * k]; }
 
     function draw(ctx) {
@@ -43,11 +43,12 @@
           const y0 = Math.max(0, y - hh / 2), y1 = Math.min(BOT + 20, y + hh / 2);
           parts.push(`<rect x="0" y="${y0}" width="${W}" height="${y1 - y0}" fill="${P.ex ? (i % 2 ? '#fff' : '#f1f1f1') : c.f}" opacity="${P.ex ? 1 : 0.32}"/>`);
           parts.push(ECO.text(16, y - 3, lv.band, { size: 14, weight: 700, fill: P.ex ? '#111' : c.s }));
-          if (l >= 1 && l <= 5) parts.push(ECO.text(16, y + 15, `Trophic level ${l}`, { size: 13, fill: P.muted }));
+          if (l >= 1 && l <= 5) parts.push(ECO.text(16, y + 2 + 13 * ECO.textScale, `Trophic level ${l}`, { size: 13, fill: P.muted }));
         });
       }
       if (cfg.extraDraw) parts.push(cfg.extraDraw(s, P));
       const byId = Object.fromEntries(s.nodes.map((n) => [n.id, n])), B = Object.fromEntries(s.nodes.map((n) => [n.id, boxOf(s, n, L)]));
+      const placed = s.nodes.map((n) => [n.x, n.y, B[n.id].w + 24, B[n.id].h + 6]); // label rectangles so far, as [cx, cy, w, h]; boxes count too
       for (const e of s.edges) {
         const a = byId[e.from], b = byId[e.to]; if (!a || !b) continue;
         const rev = s.edges.some((f) => f.from === e.to && f.to === e.from);
@@ -59,24 +60,34 @@
         if (!exp) parts.push(`<path d="${d}" stroke="transparent" stroke-width="18" fill="none" data-e="${e.id}" style="cursor:pointer"/>`);
         parts.push(`<path d="${d}" stroke="${col}" stroke-width="${isSel ? 3 : 2}" fill="none"${e.both ? ` marker-start="url(#${ECO.marker(col)})"` : ''} marker-end="url(#${ECO.marker(col)})" pointer-events="none"/>`);
         if (e.label) {
-          let lx = 0.25 * p0[0] + 0.5 * c[0] + 0.25 * p1[0], ly = 0.25 * p0[1] + 0.5 * c[1] + 0.25 * p1[1];
-          if (off && !blankOn(s, 'arrows')) {
-            // curved pair: move the label off the curve, to its outer side, so the two labels never sit on each other
-            const nx = (-dy / len) * Math.sign(off), ny = (dx / len) * Math.sign(off), lw = ECO.measure(ECO.plain(e.label), 13.5) + 10;
-            const push = Math.abs(nx) * (lw / 2 + 4) + Math.abs(ny) * 13;
-            lx += nx * push; ly += ny * push;
-            lx = Math.max(lw / 2 + 4, Math.min(W - lw / 2 - 4, lx));
-          }
-          if (blankOn(s, 'arrows')) labs.push(`<g pointer-events="none"><circle cx="${lx}" cy="${ly}" r="12" fill="#fff" stroke="${P.ink}" stroke-width="1.6"/>${ECO.text(lx, ly + 5, String(N[e.id]), { size: 14, weight: 700, anchor: 'middle' })}</g>`);
-          else { const lw = ECO.measure(ECO.plain(e.label), 13.5) + 10; labs.push(`<g pointer-events="none"><rect x="${(lx - lw / 2).toFixed(1)}" y="${(ly - 10).toFixed(1)}" width="${lw.toFixed(1)}" height="20" rx="6" fill="#fff" opacity="0.93"/>${ECO.text(lx, ly + 4.5, e.label, { size: 13.5, italic: true, anchor: 'middle', fill: P.text })}</g>`); }
+          const blank = blankOn(s, 'arrows'), k = ECO.textScale, lw = blank ? 26 * k : ECO.measure(ECO.plain(e.label), 13.5) + 10, lh = blank ? 26 * k : 20 * k;
+          // point at t along the arrow (0.5 = middle); curved pairs are moved off the curve, to the outer side
+          const at = (t) => {
+            let lx = (1 - t) * (1 - t) * p0[0] + 2 * (1 - t) * t * c[0] + t * t * p1[0], ly = (1 - t) * (1 - t) * p0[1] + 2 * (1 - t) * t * c[1] + t * t * p1[1];
+            if (off && !blank) {
+              const nx = (-dy / len) * Math.sign(off), ny = (dx / len) * Math.sign(off), push = Math.abs(nx) * (lw / 2 + 4) + Math.abs(ny) * 13 * k;
+              lx += nx * push; ly += ny * push;
+              lx = Math.max(lw / 2 + 4, Math.min(W - lw / 2 - 4, lx));
+            }
+            return [lx, ly];
+          };
+          // slide the label along its arrow until it clears other labels and boxes (needed most with large text)
+          const hits = (lx, ly) => placed.some((r) => Math.abs(r[0] - lx) * 2 < r[2] + lw + 4 && Math.abs(r[1] - ly) * 2 < r[3] + lh + 2);
+          let [lx, ly] = at(0.5);
+          const nx = -dy / len, ny = dx / len, side = lh / 2 + 6 + Math.abs(nx) * lw / 2; // beside the arrow instead of on it
+          const tries = [0.5, 0.42, 0.58, 0.35, 0.65, 0.28, 0.72].map(at).concat([1, 1.8, 2.6].flatMap((f) => [-1, 1].map((g) => { const m = at(0.5); return [m[0] + g * f * nx * side, m[1] + g * f * ny * side]; })));
+          for (const q of tries) { if (!hits(q[0], q[1])) { [lx, ly] = q; break; } }
+          placed.push([lx, ly, lw, lh]);
+          if (blankOn(s, 'arrows')) labs.push(`<g pointer-events="none"><circle cx="${lx}" cy="${ly}" r="${12 * ECO.textScale}" fill="#fff" stroke="${P.ink}" stroke-width="1.6"/>${ECO.text(lx, ly + 5 * ECO.textScale, String(N[e.id]), { size: 14, weight: 700, anchor: 'middle' })}</g>`);
+          else { labs.push(`<g pointer-events="none"><rect x="${(lx - lw / 2).toFixed(1)}" y="${(ly - 10 * ECO.textScale).toFixed(1)}" width="${lw.toFixed(1)}" height="${20 * ECO.textScale}" rx="6" fill="#fff" opacity="0.93"/>${ECO.text(lx, ly + 4.5 * ECO.textScale, e.label, { size: 13.5, italic: true, anchor: 'middle', fill: P.text })}</g>`); }
         }
       }
       parts.push(...labs);
       for (const n of s.nodes) {
         const b = B[n.id], c = P.level(n.level), isSel = !exp && sel && sel.n === n.id, isFrom = !exp && linkFrom === n.id;
         const tag = (ECO.LEVELS[n.level] || {}).tag && !blankOn(s, 'nodes') ? ECO.LEVELS[n.level].tag : '';
-        const tagSvg = tag ? (() => { const tw = ECO.measure(tag, 10.5, 800) + 14, ty = n.y - b.h / 2 - 9; return `<rect x="${(n.x - tw / 2).toFixed(1)}" y="${ty - 8}" width="${tw.toFixed(1)}" height="16" rx="8" fill="${P.ex ? '#fff' : c.s}" stroke="${P.ink}" stroke-width="1.4"/>` + ECO.text(n.x, ty + 3.8, tag, { size: 10.5, weight: 800, anchor: 'middle', fill: P.ex ? '#111' : '#fff' }); })() : '';
-        parts.push(`<g data-n="${n.id}" style="cursor:${connect ? 'crosshair' : 'grab'}">${ECO.box(n.x - b.w / 2, n.y - b.h / 2, b.w, b.h, { fill: c.f, stroke: isSel || isFrom ? SEL : P.ink, sw: isSel || isFrom ? 3.2 : tag ? 3 : undefined, dash: isFrom ? '6 4' : '', r: 12 })}${ECO.text(n.x, n.y + 5.5, b.t, { size: 15, weight: blankOn(s, 'nodes') ? 700 : 600, anchor: 'middle', fill: P.text })}${tagSvg}</g>`);
+        const tagSvg = tag ? (() => { const tk = ECO.textScale, tw = ECO.measure(tag, 10.5, 800) + 14, ty = n.y - b.h / 2 - 9 * tk; return `<rect x="${(n.x - tw / 2).toFixed(1)}" y="${ty - 8 * tk}" width="${tw.toFixed(1)}" height="${16 * tk}" rx="${8 * tk}" fill="${P.ex ? '#fff' : c.s}" stroke="${P.ink}" stroke-width="1.4"/>` + ECO.text(n.x, ty + 3.8 * tk, tag, { size: 10.5, weight: 800, anchor: 'middle', fill: P.ex ? '#111' : '#fff' }); })() : '';
+        parts.push(`<g data-n="${n.id}" style="cursor:${connect ? 'crosshair' : 'grab'}">${ECO.box(n.x - b.w / 2, n.y - b.h / 2, b.w, b.h, { fill: c.f, stroke: isSel || isFrom ? SEL : P.ink, sw: isSel || isFrom ? 3.2 : tag ? 3 : undefined, dash: isFrom ? '6 4' : '', r: 12 })}${ECO.text(n.x, n.y + 5.5 * ECO.textScale, b.t, { size: 15, weight: blankOn(s, 'nodes') ? 700 : 600, anchor: 'middle', fill: P.text })}${tagSvg}</g>`);
       }
       if (!s.nodes.length && !exp) parts.push(ECO.text(W / 2, 280, 'Add an organism or reservoir on the right to start.', { size: 17, anchor: 'middle', fill: P.muted }));
       // answer key
@@ -91,14 +102,14 @@
         const cols = 3, rows = Math.ceil(key.length / cols);
         parts.push(ECO.line(30, hgt + 6, W - 30, hgt + 6, { color: P.grid, w: 1.5 }));
         parts.push(ECO.text(30, hgt + 32, 'Answer key', { size: 16, weight: 700, head: true }));
-        key.forEach(([a, b], i) => { const c = Math.floor(i / rows), r = i % rows; parts.push(ECO.text(30 + c * 320, hgt + 58 + r * 23, `${a}   ${b}`, { size: 14 })); });
-        hgt += 50 + rows * 23;
+        key.forEach(([a, b], i) => { const c = Math.floor(i / rows), r = i % rows; parts.push(ECO.text(30 + c * 320, hgt + 58 + r * 23 * ECO.textScale, `${a}   ${b}`, { size: 14 })); });
+        hgt += 50 + rows * 23 * ECO.textScale;
       }
       if (cfg.legend && !P.ex && !s.blanks.match(/nodes|both/)) {
         const used = [...new Set(s.nodes.map((n) => +n.level))].sort((a, b) => (a === 9 ? 6 : a === 0 ? 7 : a) - (b === 9 ? 6 : b === 0 ? 7 : b));
         if (used.length > 1 && !s.bands) {
           const lg = ECO.legend(30, hgt + 18, used.map((l) => ({ label: ECO.LEVELS[l].n, swatch: P.level(l).f })));
-          parts.push(lg.svg); hgt += 30;
+          parts.push(lg.svg); hgt += lg.h + 4;
         }
       }
       return { w: W, h: hgt, body: parts.join('') };

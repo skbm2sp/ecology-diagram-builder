@@ -119,10 +119,13 @@
       const subs = ECO.panels.filter((x) => x.tab === current.tab); let i = subs.indexOf(current) + (e.key === 'ArrowRight' ? 1 : -1);
       i = (i + subs.length) % subs.length; openPanel(subs[i]); const b = $('subtabs').querySelector('[aria-selected=true]'); if (b) b.focus();
     });
-    const setStyle = (s) => { ECO.style = s; store.set('style', s); $('stColour').setAttribute('aria-pressed', s === 'colour'); $('stExam').setAttribute('aria-pressed', s === 'exam'); render(); };
-    $('stColour').onclick = () => setStyle('colour');
-    $('stExam').onclick = () => setStyle('exam');
-    setStyle(ECO.style);
+    const STYLES = { colour: 'stColour', pastel: 'stPastel', exam: 'stExam' }, SIZES = { 1: 'ts100', 1.15: 'ts115', 1.3: 'ts130' };
+    const setStyle = (s) => { if (!STYLES[s]) s = 'colour'; ECO.style = s; store.set('style', s); Object.entries(STYLES).forEach(([k, id]) => $(id).setAttribute('aria-pressed', k === s)); render(); };
+    const setSize = (k) => { if (!SIZES[k]) k = 1; ECO.textScale = k; store.set('textScale', k); Object.entries(SIZES).forEach(([v, id]) => $(id).setAttribute('aria-pressed', +v === k)); render(); };
+    Object.entries(STYLES).forEach(([k, id]) => { $(id).onclick = () => setStyle(k); });
+    Object.entries(SIZES).forEach(([v, id]) => { $(id).onclick = () => setSize(+v); });
+    ECO.textScale = SIZES[store.get('textScale', 1)] ? +store.get('textScale', 1) : 1;
+    setStyle(ECO.style); setSize(ECO.textScale);
     ECO.initDownloads();
     const fromHash = () => ECO.panels.find((x) => '#' + x.id === location.hash);
     window.addEventListener('hashchange', () => { const p = fromHash(); if (p && p !== current) openPanel(p, false); });

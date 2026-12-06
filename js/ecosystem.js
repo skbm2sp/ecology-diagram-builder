@@ -67,7 +67,8 @@
         out += `<rect x="${cx - w / 2}" y="${y}" width="${w}" height="${h}" fill="${c.f}" stroke="${P.ink}" stroke-width="${P.ex ? 1.6 : 2}"/>`;
         const letter = String.fromCharCode(65 + i);
         const t1 = bn ? letter : l.name + (l.org ? ` (${l.org})` : '');
-        const t2 = bv ? `(${i + 1}) ________ ${s.unit}` : `${fmt(l.v, 2)} ${s.unit}`;
+        const unit = +l.v === 1 && s.unit === 'individuals' ? 'individual' : s.unit; // 1 individual, 12 individuals
+        const t2 = bv ? `(${i + 1}) ________ ${s.unit}` : `${fmt(l.v, 2)} ${unit}`;
         if (bn) key.push([letter, l.name + (l.org ? ` (${l.org})` : '')]);
         if (bv) key.push([i + 1, `${fmt(l.v, 2)} ${s.unit}`]);
         const need = Math.max(ECO.measure(t1, 15, 700), ECO.measure(t2, 14)) + 24;
@@ -155,20 +156,28 @@
         const k = 120 / I, wI = I * k, wF = Math.max(F * k, 3), wA = Math.max(A * k, 3), wR = Math.max(R * k, 3), wG = Math.max(G * k, 3);
         // plant material in (left) -> junction
         const fillA = P.ex ? '#fff' : P.COL.lav, fillF = P.ex ? '#e5e5e5' : P.COL.soil, fillR = P.ex ? '#fff' : P.COL.rose, fillG = P.ex ? '#cfcfcf' : P.COL.mint;
-        out += ECO.box(30, 150 - 46, 190, 92 > wI ? 92 : wI, { fill: P.fill('mint'), r: 14 });
-        out += ECO.textBlock(125, 140, `${s.food} eaten by ${s.org}`, 170, { size: 15, weight: 700, anchor: 'middle' }).svg;
-        out += T(125, 190, `${fmt(I)} ${s.unit}`, { size: 18, weight: 800, anchor: 'middle', head: true });
+        // a box holding a wrapped title and a value line; it grows with the text so nothing spills out at large text sizes
+        const tk = ECO.textScale;
+        const labelBox = (x, top, w, minH, title, tsize, value, vsize, fill, vhead) => {
+          const tb = ECO.textBlock(x + w / 2, 0, title, w - 20, { size: tsize, weight: 700, anchor: 'middle' });
+          const inner = tb.h + 8 + vsize * tk, H = Math.max(minH, inner + 26), y1 = top + (H - inner) / 2 + tsize * tk * 0.9;
+          return { h: H, svg: ECO.box(x, top, w, H, { fill, r: 14 }) + ECO.textBlock(x + w / 2, y1, title, w - 20, { size: tsize, weight: 700, anchor: 'middle' }).svg + T(x + w / 2, y1 + tb.h - tsize * tk * 0.3 + 8 + vsize * tk * 0.75, value, { size: vsize, weight: vhead ? 800 : 400, anchor: 'middle', head: vhead }) };
+        };
+        const foodBox = labelBox(30, 104, 190, Math.max(92, wI), `${s.food} eaten by ${s.org}`, 15, `${fmt(I)} ${s.unit}`, 18, P.fill('mint'), true);
+        out += foodBox.svg;
         out += ECO.blockArrow(232, 150, 420, 150, wA, { fill: fillA });
         out += T(236, 150 - wA / 2 - 10, 'Assimilated', { size: 14.5, weight: 700 });
         out += wA >= 26 ? T(290, 150 + 6, `${fmt(A)} ${s.unit}`, { size: 14.5, weight: 700, anchor: 'middle' }) : T(236, 150 + wA / 2 + 22, `${fmt(A)} ${s.unit}`, { size: 14.5, weight: 700 });
-        out += ECO.blockArrow(125, 214, 125, 360, wF, { fill: fillF });
-        out += T(125, 390, 'Feces (not assimilated)', { size: 15, weight: 700, anchor: 'middle' }) + T(125, 412, `${fmt(F)} ${s.unit}`, { size: 15, weight: 700, anchor: 'middle' });
+        const fTop = Math.max(214, 104 + foodBox.h + 2);
+        out += ECO.blockArrow(125, fTop, 125, fTop + 146, wF, { fill: fillF });
+        out += T(125, fTop + 158 + 15 * tk, 'Feces (not assimilated)', { size: 15, weight: 700, anchor: 'middle' }) + T(125, fTop + 164 + 37 * tk, `${fmt(F)} ${s.unit}`, { size: 15, weight: 700, anchor: 'middle' });
         // split assimilated
         out += ECO.blockArrow(436, 150 - Math.min(wA / 2, 30) + wR / 2, 610, 70, wR, { fill: fillR });
         out += ECO.blockArrow(436, 150 + Math.min(wA / 2, 30) - wG / 2, 610, 250, wG, { fill: fillG });
-        out += ECO.box(620, 34, 210, 74, { fill: fillR, r: 14 }) + T(725, 64, 'Cellular respiration', { size: 15, weight: 700, anchor: 'middle' }) + T(725, 90, `${fmt(R)} ${s.unit} (lost as heat)`, { size: 14.5, anchor: 'middle' });
-        out += ECO.box(620, 206, 210, 90, { fill: fillG, r: 14 }) + ECO.textBlock(725, 232, 'Growth (new biomass; secondary production)', 190, { size: 14.5, weight: 700, anchor: 'middle' }).svg + T(725, 284, `${fmt(G)} ${s.unit}`, { size: 16, weight: 800, anchor: 'middle', head: true });
-        let y = 440;
+        const resBox = labelBox(620, 34, 230, 74, 'Cellular respiration', 15, `${fmt(R)} ${s.unit} (lost as heat)`, 14.5, fillR, false);
+        const groBox = labelBox(620, 206, 230, 90, 'Growth (new biomass; secondary production)', 14.5, `${fmt(G)} ${s.unit}`, 16, fillG, true);
+        out += resBox.svg + groBox.svg;
+        let y = Math.max(440, fTop + 190 + 37 * tk, 206 + groBox.h + 30);
         if (s.showCalc) {
           const pe = A ? (G / A) * 100 : 0;
           out += ECO.box(30, y, 940, 120, { fill: P.ex ? '#fff' : '#f5f6fe', r: 14, shadow: false });
@@ -184,9 +193,9 @@
         let v = +s.npp || 0;
         for (let i = 0; i < n; i++) {
           const x = 30 + i * (bw + gap), c = P.level(i + 1);
-          const hh = 40 + 90 * Math.pow(e, i * 0.5);
+          const nb = ECO.textBlock(0, 0, s.names[i], bw - 14, { size: 14, weight: 700 }), hh = Math.max(40 + 90 * Math.pow(e, i * 0.5), nb.h + 18);
           out += ECO.box(x, 40 + (130 - hh) / 2, bw, hh, { fill: c.f, r: 14 });
-          out += ECO.textBlock(x + bw / 2, 40 + 65 - 8, s.names[i], bw - 14, { size: 14, weight: 700, anchor: 'middle' }).svg;
+          out += ECO.textBlock(x + bw / 2, 105 - nb.h / 2 + 14 * ECO.textScale * 0.95, s.names[i], bw - 14, { size: 14, weight: 700, anchor: 'middle' }).svg; // centred in the box
           out += T(x + bw / 2, 210, `${fmt(v, v < 1 ? 3 : 1)} J`, { size: 17, weight: 800, anchor: 'middle', head: true });
           out += T(x + bw / 2, 234, i === 0 ? '100% of NPP' : `${fmt(Math.pow(e, i) * 100, 4)}% of NPP`, { size: 13.5, anchor: 'middle', fill: P.muted });
           if (i < n - 1) {
@@ -266,35 +275,4 @@
       src: SRC('Concept 55.4, Figure 55.13 (general model: A = organic, available; B = organic, unavailable; C = inorganic, available; D = inorganic, unavailable) and Figure 55.14 (water, carbon, nitrogen and phosphorus cycles)'),
     },
   })));
-
-  /* ======================= 5. Cycle processes ======================= */
-  const PROC = [
-    { p: 'Photosynthesis', k: 'Biological', c: 'Carbon', d: 'Plants and phytoplankton take in CO_2 and convert the carbon to organic compounds.' },
-    { p: 'Cellular respiration', k: 'Biological', c: 'Carbon', d: 'Producers and consumers return carbon to the atmosphere as CO_2.' },
-    { p: 'Decomposition', k: 'Biological', c: 'Carbon, nitrogen, phosphorus', d: 'Decomposers break down detritus, returning nutrients to the soil, water and air.' },
-    { p: 'Nitrogen fixation', k: 'Biological (also lightning and volcanoes)', c: 'Nitrogen', d: 'Certain bacteria convert N_2 to forms used to make organic nitrogen compounds.' },
-    { p: 'Industrial fixation', k: 'Human activity', c: 'Nitrogen', d: 'Factories make nitrogen fertilizers from atmospheric N_2.' },
-    { p: 'Ammonification', k: 'Biological', c: 'Nitrogen', d: 'Decomposers release ammonium (NH_4^+) from organic nitrogen.' },
-    { p: 'Nitrification', k: 'Biological', c: 'Nitrogen', d: 'Nitrifying bacteria convert ammonium to nitrate (NO_3^-).' },
-    { p: 'Denitrification', k: 'Biological', c: 'Nitrogen', d: 'Denitrifying bacteria convert nitrate to nitrogen gas (N_2).' },
-    { p: 'Assimilation (uptake)', k: 'Biological', c: 'Nitrogen, phosphorus', d: 'Plants absorb NH_4^+, NO_3^- or PO_4^3- and use them to build organic compounds.' },
-    { p: 'Transpiration', k: 'Biological', c: 'Water', d: 'Land plants move large volumes of water into the atmosphere.' },
-    { p: 'Evaporation', k: 'Geochemical (physical)', c: 'Water', d: 'Solar energy turns liquid water into water vapour.' },
-    { p: 'Condensation', k: 'Geochemical (physical)', c: 'Water', d: 'Water vapour condenses into clouds.' },
-    { p: 'Precipitation', k: 'Geochemical (physical)', c: 'Water', d: 'Water falls back to the ocean and land.' },
-    { p: 'Runoff and groundwater flow', k: 'Geochemical (physical)', c: 'Water, phosphorus', d: 'Surface water and groundwater return water, and dissolved nutrients, to the oceans.' },
-    { p: 'Weathering of rocks', k: 'Geochemical', c: 'Phosphorus', d: 'Gradually adds phosphate (PO_4^3-) to the soil.' },
-    { p: 'Sedimentation', k: 'Geochemical', c: 'Phosphorus, carbon', d: 'Material settles to the bottom of water bodies and, over geologic time, forms sedimentary rock.' },
-    { p: 'Burning of fossil fuels and wood', k: 'Human activity', c: 'Carbon', d: 'Adds significant amounts of CO_2 to the atmosphere.' },
-  ];
-  const PR_SPEC = { cols: [{ key: 'p', label: 'Process', w: 200, bold: true, short: true }, { key: 'k', label: 'Driven by', w: 190, short: true }, { key: 'c', label: 'Cycle(s)', w: 160, short: true }, { key: 'd', label: 'What happens', w: 390 }] };
-  ECO.register({
-    tab: 'ecosystem', id: 'processes', name: 'Cycle processes',
-    intro: 'A table of the biological and geochemical processes that move water and nutrients. Leave a column blank to make a worksheet.',
-    src: SRC('Concept 55.4 (biological and geochemical processes cycle nutrients and water) and Figure 55.14. For the carbon cycle, organisms control most key steps; for the water cycle, physical processes such as evaporation control many key steps'),
-    defaults: () => ({ _v: 1, title: 'Processes in biogeochemical cycles', rows: PROC.map((x) => Object.assign({}, x)), blankCol: 'none', numbered: true, key: false }),
-    ui(el, ctx) { ECO.tableControls(el, ctx, PR_SPEC); },
-    draw(ctx) { return ECO.tableSheet(ctx, Object.assign({ size: 14 }, PR_SPEC)); },
-    csv(ctx) { return ECO.tableCsv(ctx, PR_SPEC); },
-  });
 })();

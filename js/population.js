@@ -306,10 +306,10 @@
     csv(ctx) { const s = ctx.state, rows = [['Generation (t)', 'Exponential N', 'Logistic N']]; const st = s.T <= 40 ? 1 : 2; for (let t = 0; t <= s.T; t += st) rows.push([t, expN(s, t).toFixed(2), logN(s, t).toFixed(2)]); return ECO.csv(rows); },
   });
   function eqBox(x, y, s) {
-    const P = ECO.pal(); let o = ECO.box(x, y, 300, s.log && s.exp ? 92 : 56, { fill: P.ex ? '#fff' : '#f5f6fe', r: 10, shadow: false });
-    let yy = y + 32;
-    if (s.exp) { o += T(x + 14, yy, 'Exponential:  dN/dt = rN', { size: 16, weight: 600 }); yy += 34; }
-    if (s.log) o += T(x + 14, yy, 'Logistic:  dN/dt = rN (K − N) / K', { size: 16, weight: 600 });
+    const P = ECO.pal(), k = ECO.textScale, lines = [s.exp && 'Exponential:  dN/dt = rN', s.log && 'Logistic:  dN/dt = rN (K − N) / K'].filter(Boolean);
+    const w = Math.max(300, 28 + Math.max(...lines.map((l) => ECO.measure(l, 16, 600)))), lh = 34 * k;
+    let o = ECO.box(x, y, w, 22 + lines.length * lh - (lh - 16 * k) + 6, { fill: P.ex ? '#fff' : '#f5f6fe', r: 10, shadow: false });
+    lines.forEach((l, i) => { o += T(x + 14, y + 16 + 16 * k + i * lh, l, { size: 16, weight: 600 }); });
     return o;
   }
 
@@ -356,16 +356,18 @@
       const seg = (f) => [[ax.sx(0), ax.sy(f(0))], [ax.sx(100), ax.sy(f(100))]];
       out += ECO.series(seg(bf), 0); out += ECO.series(seg(df), 3);
       out += T(ax.sx(4), ax.sy(bf(4)) - 12, s.bMode === 'dd' ? 'Density-dependent birth rate' : 'Density-independent birth rate', { size: 15, weight: 700, fill: P.series[0], halo: '#fff' });
-      out += T(ax.sx(96), ax.sy(df(96)) - 14, s.dMode === 'dd' ? 'Density-dependent death rate' : 'Density-independent death rate', { size: 15, weight: 700, fill: P.series[3], halo: '#fff', anchor: 'end' });
       // intersection: bf(x) = df(x)
       const a1 = (bf(100) - bf(0)) / 100, a2 = (df(100) - df(0)) / 100;
       let q = null; if (Math.abs(a1 - a2) > 1e-9) q = (df(0) - bf(0)) / (a1 - a2);
+      // a rising death-rate line meets the note in the top right corner, so its label goes under the line there
+      const under = s.dMode === 'dd' && s.notes && q != null && q > 0 && q < 78;
+      out += T(ax.sx(96), ax.sy(df(96)) + (under ? 26 * ECO.textScale : -14), s.dMode === 'dd' ? 'Density-dependent death rate' : 'Density-independent death rate', { size: 15, weight: 700, fill: P.series[3], halo: '#fff', anchor: 'end' });
       if (q != null && q > 0 && q < 100) {
         const qx = ax.sx(q), qy = ax.sy(bf(q));
         out += ECO.line(qx, qy, qx, ax.y + ax.h, { color: P.ink, w: 1.4, dash: '6 5' });
         out += `<circle cx="${qx}" cy="${qy}" r="6.5" fill="#fff" stroke="${P.ink}" stroke-width="2.4"/>`;
         out += T(qx, ax.y + ax.h + 24, 'Q', { size: 17, weight: 800, anchor: 'middle' });
-        out += T(qx, ax.y + ax.h + 44, 'Equilibrium density', { size: 14, anchor: 'middle' });
+        out += T(q < 70 ? qx + 12 * ECO.textScale : qx - 12 * ECO.textScale, ax.y + ax.h + 23, '(equilibrium density)', { size: 14, anchor: q < 70 ? 'start' : 'end' }); // same line as Q, so it never meets the axis title
         out += ECO.arrow(ax.sx(Math.max(2, q - 30)), ax.y + ax.h - 16, qx - 12, ax.y + ax.h - 16, { w: 2.5 });
         out += ECO.arrow(ax.sx(Math.min(98, q + 30)), ax.y + ax.h - 16, qx + 12, ax.y + ax.h - 16, { w: 2.5 });
         if (s.notes) {
@@ -374,8 +376,11 @@
         }
       } else {
         const msg = s.bMode === 'di' && s.dMode === 'di' ? 'Both rates are density-independent, so there is no equilibrium density. These factors cannot regulate population size.' : 'The lines do not cross within this range of densities, so the population does not settle at an equilibrium here.';
-        out += ECO.box(250, 150, 500, 90, { fill: P.ex ? '#fff' : '#fff7e6', r: 12 });
-        out += ECO.textBlock(500, 182, msg, 460, { size: 15, anchor: 'middle', weight: 600 }).svg;
+        // the message sits under the graph so it never hides the lines or their labels
+        const tb = ECO.textBlock(500, 0, msg, 700, { size: 15, anchor: 'middle', weight: 600 }), by = ax.y + ax.h + 50 + 26 * ECO.textScale;
+        out += ECO.box(130, by, 740, tb.h + 30, { fill: P.ex ? '#fff' : '#fff7e6', r: 12 });
+        out += ECO.textBlock(500, by + 15 + 15 * ECO.textScale, msg, 700, { size: 15, anchor: 'middle', weight: 600 }).svg;
+        return { w: 1000, h: by + tb.h + 50, body: out };
       }
       return { w: 1000, h: 480, body: out };
     },
@@ -426,10 +431,12 @@
     shrinking: { name: 'Shrinking', tfr: [1.05, 1.5], mort: [0.8, 1.05], inf: [0.993, 0.998], shape: 'decline' },
   };
   const ASFR = [0.07, 0.22, 0.28, 0.23, 0.13, 0.06, 0.01]; // share of a woman's lifetime births in each 5-year class from 15–19 to 45–49 (sums to 1)
-  function project(seed, trend, snaps) {
+  // own: births per woman chosen by the user (applies from the first pyramid onwards); otherwise the trend's random value
+  function project(seed, trend, snaps, own) {
     const r = ECO.rng(seed), lerp = (a) => a[0] + r() * (a[1] - a[0]);
     const kind = trend === 'random' ? ['growing', 'stable', 'shrinking'][Math.floor(r() * 3)] : trend, T = TRENDS[kind];
-    const tfr = lerp(T.tfr), mort = lerp(T.mort), inf = lerp(T.inf), n = AGES.length;
+    let tfr = lerp(T.tfr);
+    const mort = lerp(T.mort), inf = lerp(T.inf), n = AGES.length, tfr0 = tfr;
     const mu = (a, male) => (0.0004 + 0.00003 * Math.exp(0.095 * a)) * mort * (male ? 1.3 : 1); // yearly death rate at age a
     const surv = (i, male) => Math.exp(-5 * mu(i === n - 1 ? 90 : 5 * i + 5, male)); // survival over the next 5 years
     const step = (P, round) => {
@@ -441,6 +448,7 @@
       let births = 0; ASFR.forEach((w, k) => { births += P.f[k + 3] * tfr * w; });
       Q.m[0] = births * 0.512 * inf; Q.f[0] = births * 0.488 * inf;
       if (round) for (const sx of ['m', 'f']) Q[sx] = Q[sx].map(Math.round);
+      Q.births = births; // babies born during these 5 years (before infant deaths)
       return Q;
     };
     // start from the trend's typical shape, let it settle for 60 years, then scale to a random total
@@ -449,15 +457,19 @@
     for (let k = 0; k < 12; k++) P = step(P, false);
     const target = Math.round(80000 + r() * 820000), tot = [...P.m, ...P.f].reduce((a, b) => a + b, 0);
     P = { m: P.m.map((v) => Math.round((v * target) / tot)), f: P.f.map((v) => Math.round((v * target) / tot)) };
-    const out = [P];
-    for (let k = 1; k < snaps; k++) out.push(P = step(P, true));
-    return { kind, tfr, snaps: out };
+    if (own) tfr = own;
+    const out = [P], births = [];
+    for (let k = 1; k <= snaps; k++) { const Q = step(P, true); births.push(Q.births); if (k < snaps) out.push(Q); P = Q; }
+    // crude birth rate for the 5 years after each pyramid: births per year per 1,000 people (mid-period population)
+    const sumOf = (q) => [...q.m, ...q.f].reduce((a, b) => a + b, 0);
+    const cbr = out.map((q, k) => { const nxt = k + 1 < out.length ? sumOf(out[k + 1]) : sumOf(P); return (births[k] / 5 / ((sumOf(q) + nxt) / 2)) * 1000; });
+    return { kind, tfr, tfr0, cbr, snaps: out };
   }
   ECO.register({
     tab: 'population', id: 'age-structure', name: 'Age structure',
     intro: 'See how one population’s age structure changes every 5 years (randomly generated data), or draw a single pyramid from your own data.',
     src: SRC('Concept 53.6 and Figure 53.23 (age-structure pyramids). The 5-year series is randomly generated with a cohort projection (survival and births), not census data'),
-    defaults: () => ({ _v: 2, title: 'Change in age structure every 5 years', view: 'time', seed: 20261206, trend: 'random', snaps: 4, year0: 2025, scale: 'count', cohort: true, preset: 'rapid', rows: preset('rapid'), ml: 'Male', fl: 'Female', label: 'Rapid growth' }),
+    defaults: () => ({ _v: 2, title: 'Change in age structure every 5 years', view: 'time', seed: 20261206, trend: 'random', snaps: 4, year0: 2025, scale: 'count', cohort: true, ownTfr: false, tfr: 2.1, showCbr: true, preset: 'rapid', rows: preset('rapid'), ml: 'Male', fl: 'Female', label: 'Rapid growth' }),
     ui(el, ctx) {
       const s = ctx.state, u = ECO.ui;
       const a = u.section(el, 'View');
@@ -468,11 +480,19 @@
         u.select(b, 'Population trend', s.trend, [['random', 'Random'], ['growing', 'Growing (high birth rate)'], ['stable', 'Stable (about replacement)'], ['shrinking', 'Shrinking (low birth rate)']], (v) => { s.trend = v; ctx.rebuild(); });
         u.seg(b, 'Number of pyramids', String(s.snaps), [['3', '3 (10 years)'], ['4', '4 (15 years)']], (v) => { s.snaps = +v; ctx.redraw(); });
         u.num(b, 'First year', s.year0, (v) => { s.year0 = v; ctx.redraw(); }, { min: 1800, max: 2200, step: 5 });
+        const br = u.section(el, 'Birth rate');
+        u.check(br, 'Choose the birth rate myself', s.ownTfr, (v) => { s.ownTfr = v; ctx.rebuild(); });
+        if (s.ownTfr) {
+          u.range(br, 'Births per woman (total fertility rate)', s.tfr, (v) => { s.tfr = v; ctx.redraw(); syncNote(); }, { min: 0.8, max: 7, step: 0.1, show: (v) => (+v).toFixed(1) });
+          u.note(br, 'About 2.1 births per woman replaces the parents’ generation. The population is the same up to the first pyramid; your birth rate applies from then on, so you can watch the base of the pyramid respond.');
+        }
         const c = u.section(el, 'Show');
         u.seg(c, 'Bar lengths', s.scale, [['count', 'Number of people'], ['pct', 'Percent of population']], (v) => { s.scale = v; ctx.redraw(); });
         u.check(c, 'Highlight one cohort as it ages', s.cohort, (v) => { s.cohort = v; ctx.redraw(); });
-        const d = project(s.seed, s.trend, s.snaps);
-        u.note(c, `This population: ${TRENDS[d.kind].name.toLowerCase()}, about ${d.tfr.toFixed(1)} children per woman. Each pyramid is the one before it moved up one 5-year age class, minus deaths, plus new births.`);
+        u.check(c, 'Birth rate under each pyramid', s.showCbr, (v) => { s.showCbr = v; ctx.redraw(); });
+        const nt = u.note(c, '');
+        const syncNote = () => { const d = project(s.seed, s.trend, s.snaps, s.ownTfr ? +s.tfr : 0); nt.textContent = s.ownTfr ? `Up to ${+s.year0} this population was ${TRENDS[d.kind].name.toLowerCase()} at about ${d.tfr0.toFixed(1)} births per woman; from ${+s.year0} it is ${d.tfr.toFixed(1)}. Each pyramid is the one before it moved up one 5-year age class, minus deaths, plus new births.` : `This population: ${TRENDS[d.kind].name.toLowerCase()}, about ${d.tfr.toFixed(1)} births per woman. Each pyramid is the one before it moved up one 5-year age class, minus deaths, plus new births.`; };
+        syncNote();
         return;
       }
       const b = u.section(el, 'Data');
@@ -487,7 +507,7 @@
     draw(ctx) {
       const s = ctx.state, P = ECO.pal();
       if (s.view === 'time') {
-        const d = project(s.seed, s.trend, s.snaps), n = d.snaps.length;
+        const d = project(s.seed, s.trend, s.snaps, s.ownTfr ? +s.tfr : 0), n = d.snaps.length;
         const tots = d.snaps.map((q) => [...q.m, ...q.f].reduce((a, b) => a + b, 0));
         const rowsOf = (q, k) => AGES.map((age, i) => (s.scale === 'pct' ? { age, m: (q.m[i] / tots[k]) * 100, f: (q.f[i] / tots[k]) * 100 } : { age, m: q.m[i] / 1000, f: q.f[i] / 1000 }));
         const all = d.snaps.map(rowsOf), mx = halfNice(Math.max(...all.flatMap((rw) => rw.flatMap((x) => [x.m, x.f]))));
@@ -495,14 +515,18 @@
         let out = '';
         all.forEach((rw, k) => {
           const x = 20 + k * (w + gap);
-          out += pyramid(x, 34, w, 400, rw, P, { small: true, gap: 40, max: mx, ml: s.ml, fl: s.fl, unit: s.scale === 'pct' ? 'Percent of population' : 'People (thousands)', hi: s.cohort ? k : -1 });
-          out += T(x + w / 2, 500, String(+s.year0 + 5 * k), { size: 20, weight: 800, anchor: 'middle', head: true });
-          out += T(x + w / 2, 522, `Total: ${fmt(tots[k], 0)}`, { size: 14, anchor: 'middle' });
-          if (k) { const ch = ((tots[k] - tots[k - 1]) / tots[k - 1]) * 100; out += T(x + w / 2, 542, `${ch >= 0 ? '+' : '−'}${Math.abs(ch).toFixed(1)}% in 5 years`, { size: 13.5, anchor: 'middle', fill: P.muted }); }
+          out += pyramid(x, 34, w, 400, rw, P, { small: true, gap: 40 + (ECO.textScale - 1) * 80, max: mx, ml: s.ml, fl: s.fl, unit: s.scale === 'pct' ? 'Percent of population' : 'People (thousands)', hi: s.cohort ? k : -1 });
+          const tk = ECO.textScale, yY = 474 + 26 * tk, yT = yY + 22 * tk, yC = yT + 20 * tk, yB = yC + 22 * tk; // rows under each pyramid, spaced for the text size
+          out += T(x + w / 2, yY, String(+s.year0 + 5 * k), { size: 20, weight: 800, anchor: 'middle', head: true });
+          out += T(x + w / 2, yT, `Total: ${fmt(tots[k], 0)}`, { size: 14, anchor: 'middle' });
+          if (k) { const ch = ((tots[k] - tots[k - 1]) / tots[k - 1]) * 100; out += T(x + w / 2, yC, `${ch >= 0 ? '+' : '−'}${Math.abs(ch).toFixed(1)}% in 5 years`, { size: 13.5, anchor: 'middle', fill: P.muted }); }
+          if (s.showCbr) out += T(x + w / 2, yB, `Births: ${d.cbr[k].toFixed(1)} per 1,000 per year`, { size: 13, anchor: 'middle', fill: P.muted });
         });
-        let h = 560;
-        if (s.cohort) { out += `<rect x="${330}" y="${h + 2}" width="16" height="12" fill="${P.ex ? '#333' : P.COL.peachD}" stroke="${P.ink}" stroke-width="1"/>` + T(354, h + 13, `The group aged 0–4 in ${+s.year0}, followed as it ages`, { size: 14 }); h += 24; }
-        out += T(500, h + 14, `Randomly generated data (${TRENDS[d.kind].name.toLowerCase()} population). Each step ages every group by 5 years, removes deaths and adds births.`, { size: 13, anchor: 'middle', italic: true, fill: P.muted });
+        let h = 474 + (s.showCbr ? 110 : 86) * ECO.textScale;
+        if (s.cohort) { const lab = `The group aged 0–4 in ${+s.year0}, followed as it ages`, lx = 500 - (ECO.measure(lab, 14) + 24) / 2; out += `<rect x="${lx}" y="${h + 2}" width="16" height="12" fill="${P.ex ? '#333' : P.COL.peachD}" stroke="${P.ink}" stroke-width="1"/>` + T(lx + 24, h + 13, lab, { size: 14 }); h += 24 * ECO.textScale; }
+        const how = s.ownTfr ? `${d.tfr.toFixed(1)} births per woman from ${+s.year0}` : `${TRENDS[d.kind].name.toLowerCase()} population`;
+        out += T(500, h + 14, `Randomly generated data (${how}). Each step ages every group by 5 years, removes deaths and adds births.`, { size: 13, anchor: 'middle', italic: true, fill: P.muted });
+        if (s.showCbr) { out += T(500, h + 14 + 20 * ECO.textScale, 'Birth rate = babies born per year for every 1,000 people, over the 5 years after that pyramid.', { size: 13, anchor: 'middle', italic: true, fill: P.muted }); h += 20 * ECO.textScale; }
         return { w: 1000, h: h + 26, body: out };
       }
       let out = pyramid(120, 30, 760, 470, s.rows, P, { ml: s.ml, fl: s.fl });
@@ -513,8 +537,8 @@
     csv(ctx) {
       const s = ctx.state;
       if (s.view !== 'time') return ECO.csv([['Age group', s.ml + ' %', s.fl + ' %'], ...s.rows.map((r) => [r.age, r.m, r.f])]);
-      const d = project(s.seed, s.trend, s.snaps), yrs = d.snaps.map((_, k) => +s.year0 + 5 * k);
-      return ECO.csv([['Age group', ...yrs.flatMap((y) => [`${y} ${s.ml}`, `${y} ${s.fl}`])], ...AGES.map((a, i) => [a, ...d.snaps.flatMap((q) => [q.m[i], q.f[i]])]), ['Total', ...d.snaps.flatMap((q) => [q.m.reduce((x, y) => x + y, 0), q.f.reduce((x, y) => x + y, 0)])]]);
+      const d = project(s.seed, s.trend, s.snaps, s.ownTfr ? +s.tfr : 0), yrs = d.snaps.map((_, k) => +s.year0 + 5 * k);
+      return ECO.csv([['Age group', ...yrs.flatMap((y) => [`${y} ${s.ml}`, `${y} ${s.fl}`])], ...AGES.map((a, i) => [a, ...d.snaps.flatMap((q) => [q.m[i], q.f[i]])]), ['Total', ...d.snaps.flatMap((q) => [q.m.reduce((x, y) => x + y, 0), q.f.reduce((x, y) => x + y, 0)])], ['Births per 1,000 per year (next 5 years)', ...d.cbr.flatMap((c) => [c.toFixed(1), ''])], ['Births per woman', ...d.snaps.flatMap(() => [d.tfr.toFixed(1), ''])]]);
     },
   });
 })();

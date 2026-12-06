@@ -4,7 +4,8 @@
   const ECO = (window.ECO = window.ECO || {});
   ECO.panels = [];
   ECO.register = (p) => ECO.panels.push(p);
-  ECO.style = 'colour';
+  ECO.style = 'colour'; // colour | pastel | exam
+  ECO.textScale = 1; // 1, 1.15 or 1.3: every font size on the sheet is multiplied by this
 
   /* ---------- text ---------- */
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -54,7 +55,7 @@
   ECO.FONT_HEAD = FONT_HEAD;
   const mctx = document.createElement('canvas').getContext('2d');
   function measure(text, size = 14, weight = 400, head = false) {
-    mctx.font = `${weight} ${size}px ${head ? FONT_HEAD : FONT_BODY}`;
+    mctx.font = `${weight} ${size * ECO.textScale}px ${head ? FONT_HEAD : FONT_BODY}`;
     return mctx.measureText(ECO.plain(text)).width;
   }
   ECO.measure = measure;
@@ -101,15 +102,22 @@
     9: { n: 'Decomposer / microbe', band: 'Decomposers', f: 'soil' },
   };
   ECO.LEVELS = LEVELS;
+  // Pastel: softer fills and gentler lines, with text kept dark enough to read (contrast of text on white stays above 7:1)
+  const PASTEL = {
+    ink: '#4a4e6e', paper: '#ffffff', text: '#3a3d5c', muted: '#6b6f8f', grid: '#ececf5',
+    mint: '#c9f1e3', mintD: '#4fae8f', lav: '#e4e6fb', lavD: '#8a91d4', butter: '#fff3c9', butterD: '#c19a2e',
+    peach: '#ffe3cc', peachD: '#e08a52', rose: '#ffdfe4', roseD: '#d8707f', sky: '#ddeffe', skyD: '#5f9fd8', soil: '#f3e8da', soilD: '#a7825f',
+    gold: '#ffe7a8', goldD: '#a8801c', olive: '#e3f2cf', oliveD: '#6f9446',
+  };
   ECO.pal = function () {
-    const ex = ECO.style === 'exam';
-    const fill = (k) => (ex ? '#ffffff' : COL[k]);
-    const dark = (k) => (ex ? '#111111' : COL[k + 'D']);
+    const ex = ECO.style === 'exam', C = ECO.style === 'pastel' ? PASTEL : COL;
+    const fill = (k) => (ex ? '#ffffff' : C[k]);
+    const dark = (k) => (ex ? '#111111' : C[k + 'D']);
     return {
-      ex, ink: ex ? '#111111' : COL.ink, text: ex ? '#111111' : COL.text, muted: ex ? '#444444' : COL.muted,
-      grid: ex ? '#d4d4d4' : COL.grid, paper: '#ffffff', fill, dark, COL,
-      series: ex ? ['#111111', '#111111', '#111111', '#111111', '#111111'] : [COL.mintD, COL.lavD, COL.peachD, COL.roseD, COL.skyD],
-      seriesFill: ex ? ['#ffffff', '#d9d9d9', '#9a9a9a', '#f0f0f0', '#bdbdbd'] : [COL.mint, COL.lav, COL.peach, COL.rose, COL.sky],
+      ex, pastel: ECO.style === 'pastel', ink: ex ? '#111111' : C.ink, text: ex ? '#111111' : C.text, muted: ex ? '#444444' : C.muted,
+      grid: ex ? '#d4d4d4' : C.grid, paper: '#ffffff', fill, dark, COL: C,
+      series: ex ? ['#111111', '#111111', '#111111', '#111111', '#111111'] : [C.mintD, C.lavD, C.peachD, C.roseD, C.skyD],
+      seriesFill: ex ? ['#ffffff', '#d9d9d9', '#9a9a9a', '#f0f0f0', '#bdbdbd'] : [C.mint, C.lav, C.peach, C.rose, C.sky],
       dash: ex ? ['', '9 5', '2 4', '12 4 3 4', '5 3'] : ['', '', '', '', ''],
       level: (l) => { const k = (LEVELS[l] || LEVELS[0]).f; return { f: fill(k), s: dark(k) }; },
     };
@@ -123,8 +131,8 @@
   ECO.marker = marker;
 
   function text(x, y, t, o = {}) {
-    const a = [`x="${+x.toFixed ? x.toFixed(1) : x}"`, `y="${+y.toFixed ? y.toFixed(1) : y}"`];
-    a.push(`font-size="${o.size || 14}"`);
+    const a = [`x="${+x.toFixed ? x.toFixed(1) : x}"`, `y="${+y.toFixed ? y.toFixed(1) : y}"`], fs = +((o.size || 14) * ECO.textScale).toFixed(2);
+    a.push(`font-size="${fs}"`);
     if (o.weight) a.push(`font-weight="${o.weight}"`);
     if (o.anchor) a.push(`text-anchor="${o.anchor}"`);
     if (o.italic) a.push('font-style="italic"');
@@ -133,12 +141,12 @@
     if (o.halo) a.push(`stroke="${o.halo}" stroke-width="5" stroke-linejoin="round" paint-order="stroke"`);
     if (o.base) a.push(`dominant-baseline="${o.base}"`);
     a.push(`fill="${o.fill || ECO.pal().text}"`);
-    return `<text ${a.join(' ')}>${richSVG(t, o.size || 14)}</text>`;
+    return `<text ${a.join(' ')}>${richSVG(t, fs)}</text>`;
   }
   ECO.text = text;
   // multi-line text block; returns {svg, h}
   ECO.textBlock = function (x, y, t, maxW, o = {}) {
-    const size = o.size || 14, lh = o.lh || size * 1.3;
+    const size = o.size || 14, lh = (o.lh || size * 1.3) * ECO.textScale;
     const lines = wrap(t, maxW, size, o.weight || 400);
     const svg = lines.map((l, i) => text(x, y + i * lh, l, o)).join('');
     return { svg, h: lines.length * lh, lines };
@@ -174,31 +182,34 @@
     const P = ECO.pal();
     const { x, y, w, h } = o;
     const xmin = o.xmin || 0, xmax = o.xmax, ymin = o.ymin || 0, ymax = o.ymax;
-    const ylog = !!o.ylog;
-    const sx = (v) => x + ((v - xmin) / (xmax - xmin || 1)) * w;
+    const ylog = !!o.ylog, xlog = !!o.xlog;
+    const xl0 = xlog ? Math.log10(xmin) : 0, xl1 = xlog ? Math.log10(xmax) : 0;
+    const sx = xlog ? (v) => x + ((Math.log10(Math.max(v, xmin)) - xl0) / (xl1 - xl0)) * w : (v) => x + ((v - xmin) / (xmax - xmin || 1)) * w;
     const lmin = ylog ? Math.log10(ymin) : 0, lmax = ylog ? Math.log10(ymax) : 0;
     const sy = ylog ? (v) => y + h - ((Math.log10(Math.max(v, ymin)) - lmin) / (lmax - lmin)) * h : (v) => y + h - ((v - ymin) / (ymax - ymin || 1)) * h;
     let s = '';
     // y ticks
     const yt = [];
-    if (ylog) for (let e = Math.ceil(lmin); e <= lmax + 1e-9; e++) yt.push(Math.pow(10, e));
+    if (o.yticks) yt.push(...o.yticks);
+    else if (ylog) for (let e = Math.ceil(lmin); e <= lmax + 1e-9; e++) yt.push(Math.pow(10, e));
     else { const st = o.ystep || niceStep(ymax - ymin, o.yn || 5); for (let v = ymin; v <= ymax + st * 1e-6; v += st) yt.push(+v.toFixed(10)); }
     for (const v of yt) {
       const yy = sy(v);
       if (o.grid !== false) s += ECO.line(x, yy, x + w, yy, { color: P.grid, w: 1 });
       s += ECO.line(x - 5, yy, x, yy, { color: P.ink, w: 1.5 });
-      s += text(x - 9, yy + 5, o.yfmt ? o.yfmt(v) : ECO.fmt(v), { size: 13, anchor: 'end', fill: P.text });
+      s += text(x - 9, yy + 4.6 * ECO.textScale, o.yfmt ? o.yfmt(v) : ECO.fmt(v), { size: 13, anchor: 'end', fill: P.text });
     }
     const xt = [];
-    if (o.xticks) xt.push(...o.xticks); else { const st = o.xstep || niceStep(xmax - xmin, o.xn || 6); for (let v = xmin; v <= xmax + st * 1e-6; v += st) xt.push(+v.toFixed(10)); }
+    if (o.xticks) xt.push(...o.xticks); else if (xlog) { for (let e = Math.ceil(xl0); e <= xl1 + 1e-9; e++) xt.push(Math.pow(10, e)); } else { const st = o.xstep || niceStep(xmax - xmin, o.xn || 6); for (let v = xmin; v <= xmax + st * 1e-6; v += st) xt.push(+v.toFixed(10)); }
     for (const v of xt) {
       const xx = sx(v);
       s += ECO.line(xx, y + h, xx, y + h + 5, { color: P.ink, w: 1.5 });
-      s += text(xx, y + h + 21, o.xfmt ? o.xfmt(v) : ECO.fmt(v), { size: 13, anchor: 'middle', fill: P.text });
+      s += text(xx, y + h + 8 + 13 * ECO.textScale, o.xfmt ? o.xfmt(v) : ECO.fmt(v), { size: 13, anchor: 'middle', fill: P.text });
     }
     s += `<path d="M${x},${y - 6} L${x},${y + h} L${x + w + 6},${y + h}" fill="none" stroke="${P.ink}" stroke-width="2"/>`;
     if (o.xlabel) s += text(x + w / 2, y + h + 46, o.xlabel, { size: 15, anchor: 'middle', weight: 600 });
-    if (o.ylabel) s += text(x - (o.ylabelOff || 58), y + h / 2, o.ylabel, { size: 15, anchor: 'middle', weight: 600, rotate: -90 });
+    // larger text: move the y-axis title out past the wider tick labels, but keep it inside the sheet
+    if (o.ylabel) { const yx = Math.max(4 + 0.8 * 15 * ECO.textScale, x - (o.ylabelOff || 58) - (ECO.textScale - 1) * 30); s += text(yx, y + h / 2, o.ylabel, { size: 15, anchor: 'middle', weight: 600, rotate: -90 }); }
     return { svg: s, sx, sy, x, y, w, h };
   };
   ECO.pathOf = (pts) => pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
@@ -207,10 +218,12 @@
   // legend at (x,y); items [{label, i}] — returns {svg, w}
   ECO.legend = function (x, y, items, o = {}) {
     const P = ECO.pal();
-    let s = '', cx = x;
-    const vertical = !!o.vertical;
+    let s = '', cx = x, row = 0;
+    const vertical = !!o.vertical, rowH = 26 * ECO.textScale, maxX = x + (o.maxW || 1000 - x - 24);
     items.forEach((it, k) => {
-      const yy = vertical ? y + k * 24 : y;
+      const need = (it.swatch ? 26 : 36) + measure(it.label, 14);
+      if (!vertical && k && cx + need > maxX) { row++; cx = x; } // wrap onto a new line when the sheet is too narrow
+      const yy = vertical ? y + k * 24 * ECO.textScale : y + row * rowH;
       const xx = vertical ? x : cx;
       if (it.swatch) s += `<rect x="${xx}" y="${yy - 11}" width="18" height="14" rx="3" fill="${it.swatch}" stroke="${P.ink}" stroke-width="1.3"/>`;
       else s += `<path d="M${xx},${yy - 4} h28" stroke="${it.color || P.series[it.i % 5]}" stroke-width="3"${P.dash[it.i % 5] ? ` stroke-dasharray="${P.dash[it.i % 5]}"` : ''}/>`;
@@ -218,19 +231,21 @@
       s += text(tx, yy + 1, it.label, { size: 14 });
       cx = tx + measure(it.label, 14) + 22;
     });
-    return { svg: s, w: cx - x };
+    return { svg: s, w: cx - x, h: vertical ? items.length * 24 * ECO.textScale : (row + 1) * rowH };
   };
 
   /* ---------- table on the sheet ---------- */
   // cols: [{label, w, align, key}], rows: arrays of strings. Returns {svg, h}
   ECO.sheetTable = function (x, y, cols, rows, o = {}) {
-    const P = ECO.pal(), size = o.size || 14, pad = 9, lh = size * 1.32;
+    const P = ECO.pal(), size = o.size || 14, pad = 9, k = ECO.textScale, lh = size * 1.32 * k;
     const headFill = o.headFill || (P.ex ? '#e6e6e6' : P.COL.lav);
     let s = '', yy = y;
     const totalW = cols.reduce((a, c) => a + c.w, 0);
-    const cellLines = (t, w, bold) => wrap(t, w - pad * 2, size, bold ? 700 : 400);
+    const cellLines = (t, w, bold, sz) => wrap(t, w - pad * 2, sz, bold ? 700 : 400);
+    // a single word wider than its column (likely with large text) is set smaller so it stays inside the cell
+    const fit = (t, w, bold) => { const lines = cellLines(t, w, bold, size), widest = Math.max(0, ...lines.map((l) => measure(l, size, bold ? 700 : 400))); return widest > w - pad * 2 ? size * (w - pad * 2) / widest : size; };
     const drawRow = (cells, head, idx) => {
-      const lines = cells.map((t, i) => cellLines(t, cols[i].w, head));
+      const sizes = cells.map((t, i) => fit(t, cols[i].w, head || cols[i].bold)), lines = cells.map((t, i) => cellLines(t, cols[i].w, head || cols[i].bold, sizes[i]));
       const h = Math.max(Math.max(...lines.map((l) => l.length)) * lh + pad * 1.6, head ? 0 : o.minRowH || 0);
       const fill = head ? headFill : o.zebra && idx % 2 ? (P.ex ? '#f6f6f6' : '#f3f5fd') : '#fff';
       s += `<rect x="${x}" y="${yy}" width="${totalW}" height="${h}" fill="${fill}"/>`;
@@ -239,7 +254,7 @@
         const c = cols[i];
         const al = c.align || 'start';
         const tx = al === 'middle' ? xx + c.w / 2 : xx + pad;
-        lines[i].forEach((ln, k) => { s += text(tx, yy + pad * 0.8 + size + k * lh - 2, ln, { size, weight: head ? 700 : c.bold ? 600 : 400, anchor: al === 'middle' ? 'middle' : 'start', head }); });
+        lines[i].forEach((ln, j) => { s += text(tx, yy + pad * 0.8 + size * k + j * lh - 2, ln, { size: sizes[i], weight: head ? 700 : c.bold ? 600 : 400, anchor: al === 'middle' ? 'middle' : 'start', head }); });
         xx += c.w;
       });
       s += ECO.line(x, yy + h, x + totalW, yy + h, { color: P.ink, w: head ? 2 : 1 });

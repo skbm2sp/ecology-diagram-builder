@@ -9,7 +9,7 @@ Open `index.html` in a browser, or publish the repository with GitHub Pages. The
 Subtabs are listed in alphabetical order.
 
 **Population** (Chapter 53)
-- Age structure: four population pyramids five years apart, made from randomly generated data (growing, stable or shrinking), with one age group followed as it ages; or edit one pyramid
+- Age structure: four population pyramids five years apart, made from randomly generated data (growing, stable or shrinking), with one age group followed as it ages, the birth rate under each pyramid, and an option to set the births per woman yourself; or edit one pyramid
 - Density and dispersion: clumped, uniform and random patterns, or one field with quadrats and a worked density estimate
 - Growth models: exponential and logistic curves, or growth rate against N
 - Life tables and survivorship: Belding's ground squirrel life table (Table 53.1, Figure 53.4) or idealized Types I, II and III
@@ -17,16 +17,16 @@ Subtabs are listed in alphabetical order.
 - Mark–recapture: N = s × n / x with a worked example (Hector's dolphins) and the method's assumptions
 
 **Community** (Chapter 54)
+- Biogeographic factors: make your own versions of Figure 54.29 (species richness and evapotranspiration, after Currie 1991) and Figure 54.30 (bird species and island area, after MacArthur and Wilson 1963) from random data that follow the published patterns, with a fitted line and the species–area equation
 - Ecological interactions: a printable worksheet with an answer key; the answers are picked from drop-down lists
 - Ecological succession: primary succession at Glacier Bay, a general primary sequence, and secondary succession
 - Niches and competition: build a species-interaction diagram (for example grass, rabbit and wolf) by adding boxes and labelled arrows, or draw resource-use curves
-- Resistance and resilience: how far community function drops after a disturbance and how long it takes to recover, for two communities
-- Species diversity: richness, relative abundance and the Shannon index (Figure 54.12), a worked calculation, a random-data button, and an optional Simpson's index
+- Resistance and resilience: how far productivity drops after a drought and how long it takes to recover, for one community or two, with values matched to Isbell et al. (2015) and Tilman and Downing (1994)
+- Species diversity: richness, relative abundance and the Shannon index (Figure 54.12), a worked calculation, a random-data button, and an optional Simpson's index; plus how plant diversity affects productivity, stability and the populations inside a community (random data matched to the Cedar Creek experiments, Tilman et al. 2001 and 2006)
 - Trophic structure: bottom-up and top-down control (Figure 54.22), Lake Vesijärvi, a keystone species (Pisaster) and an ecosystem engineer (the beaver); add your own producers, consumers, keystone species and engineers
 
 **Ecosystem** (Chapter 55)
 - Biogeochemical cycles: water, carbon, nitrogen and phosphorus (Figure 55.14) and the general model of nutrient cycling (Figure 55.13)
-- Cycle processes: a table of the biological and geochemical processes
 - Ecological pyramids: energy (Figure 55.10), biomass (Figure 55.11) and numbers
 - Energy transfer: a consumer's energy budget (Figure 55.9), trophic efficiency along a chain, GPP/NPP/NEP, and Teal's Georgia salt marsh data
 - Food chains and webs: drag boxes, draw arrows, sort into trophic levels
@@ -34,7 +34,8 @@ Subtabs are listed in alphabetical order.
 ## Features
 
 - Every diagram downloads as PNG (high resolution), SVG (fonts embedded) and, where there is data, CSV.
-- Two styles: colour for slides, black and white for exam papers. The site itself is light mode only.
+- Three colour styles: bright or pastel for slides, black and white for exam papers. The site itself is light mode only.
+- Three text sizes (normal, large and extra large) for every diagram; boxes, tables and labels make room for the larger text.
 - On a computer screen the header and the diagram stay in place while the settings scroll.
 - Exam options: blank out names or values with letters and numbers, leave a table column blank, and add an answer key.
 - Every label and value can be edited. Chemical formulas can be typed as `CO_2`, `NH_4^+` or `PO_4^3-`.
@@ -42,7 +43,7 @@ Subtabs are listed in alphabetical order.
 
 ## Accuracy notes
 
-Each diagram names the concept and figure it is based on. Values that are not from Campbell are labelled as sample values on the page (for example the pyramid of numbers presets and the GPP/NPP example). Randomly generated data is labelled as such. Simpson's index, and the terms resistance and resilience as used on that page, are not defined in Campbell and are marked as such.
+Each diagram names the concept and figure it is based on. Values that are not from Campbell are labelled as sample values on the page (for example the pyramid of numbers presets and the GPP/NPP example). Randomly generated data is labelled as such, and the research it is matched to is named on the page. Simpson's index, and the terms resistance and resilience as used on that page, are not defined in Campbell and are marked as such.
 
 ## Files
 

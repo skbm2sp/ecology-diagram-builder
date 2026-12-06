@@ -40,8 +40,9 @@ button { cursor: pointer; }
 .brand svg { flex: none; width: 66px; height: 50px; }
 .brand h1 { margin: 0; font-size: clamp(26px, 3.2vw, 38px); line-height: 1.05; letter-spacing: -.02em; font-weight: 800; }
 .brand p { margin: 2px 0 0; color: var(--muted); font-size: 15px; max-width: 60ch; }
-.mode { display: flex; align-items: center; gap: 10px; font-weight: 600; font-family: Urbanist, Jost, sans-serif; }
-.mode .seg { min-width: 300px; }
+.mode { display: flex; flex-direction: column; align-items: stretch; gap: 6px; font-weight: 600; font-family: Urbanist, Jost, sans-serif; }
+.modegrp { display: grid; grid-template-columns: 78px 330px; align-items: center; gap: 10px; }
+.mode .seg button { min-height: 34px; font-size: 13.5px; padding: 2px 8px; }
 
 /* ---------- main tabs: clouds ---------- */
 .maintabs { display: flex; flex-wrap: wrap; gap: 10px 22px; padding: 6px max(3vw, 16px) 0; max-width: 1560px; margin: 0 auto; }
@@ -145,7 +146,7 @@ footer p { margin: 4px 0; }
 @media (max-width: 600px) {
   .brand p { display: none; }
   .mode { width: 100%; }
-  .mode .seg { min-width: 0; flex: 1; }
+  .modegrp { grid-template-columns: 78px minmax(0, 1fr); }
   .maintabs { gap: 6px; justify-content: space-between; }
   .cloudbtn { width: calc(33.3% - 6px); height: 70px; font-size: 15px; }
   .cloudbtn .tabname > svg, .cloudbtn .tabname .ico { display: none; }
